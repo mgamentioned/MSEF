@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import CurrentUser
-from app.models import MentorSchedule, User
+from app.models import MeetingRequest, MentorSchedule, User
 from app.schemas.availability import ScheduleIn, ScheduleOut, SlotOut
 
 router = APIRouter(prefix="/availability", tags=["availability"])
@@ -87,6 +87,44 @@ def bookable_slots(timezone_name: str, windows: list[dict], now: datetime):
     return slots
 
 
+def accepted_starts(db: Session, mentor_id: int, after: datetime) -> list[datetime]:
+    """Start times of meetings this mentor has already accepted."""
+    rows = (
+        db.query(MeetingRequest.scheduled_start)
+        .filter(
+            MeetingRequest.mentor_id == mentor_id,
+            MeetingRequest.status == "accepted",
+            MeetingRequest.scheduled_start >= after,
+        )
+        .all()
+    )
+    result = []
+    for (start,) in rows:
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        result.append(start)
+    return result
+
+
+def overlaps(start: datetime, taken: list[datetime]) -> bool:
+    return any(abs((start - t).total_seconds()) < SESSION_MINUTES * 60 for t in taken)
+
+
+def open_slots(db: Session, mentor_id: int, now: datetime):
+    """The times a student can request: weekly hours, minus meetings already accepted."""
+    schedule = (
+        db.query(MentorSchedule).filter(MentorSchedule.user_id == mentor_id).first()
+    )
+    if schedule is None:
+        return []
+    taken = accepted_starts(db, mentor_id, now - timedelta(minutes=SESSION_MINUTES))
+    return [
+        (start, end)
+        for start, end in bookable_slots(schedule.timezone, schedule.windows, now)
+        if not overlaps(start, taken)
+    ]
+
+
 def require_mentor(user: User) -> None:
     if user.role != "mentor":
         raise HTTPException(status_code=403, detail="Only mentors set availability")
@@ -128,14 +166,7 @@ def mentor_slots(mentor_id: int, user: CurrentUser, db: DbSession):
     mentor = db.get(User, mentor_id)
     if mentor is None or mentor.role != "mentor":
         raise HTTPException(status_code=404, detail="Mentor not found")
-    schedule = (
-        db.query(MentorSchedule).filter(MentorSchedule.user_id == mentor_id).first()
-    )
-    if schedule is None:
-        return []
     now = datetime.now(timezone.utc)
-    # later: also remove times that already have a confirmed meeting
     return [
-        SlotOut(start=start, end=end)
-        for start, end in bookable_slots(schedule.timezone, schedule.windows, now)
+        SlotOut(start=start, end=end) for start, end in open_slots(db, mentor_id, now)
     ]

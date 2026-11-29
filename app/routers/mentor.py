@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import CurrentUser
 from app.models import MentorPhoto, MentorProfile, User
-from app.schemas.mentor import MentorProfileIn, MentorProfileOut
+from app.schemas.mentor import MentorDirectoryOut, MentorProfileIn, MentorProfileOut
 
 router = APIRouter(prefix="/mentor-profile", tags=["mentor profile"])
 
@@ -22,6 +22,49 @@ MAX_PHOTO_PIXELS = 25_000_000
 def require_mentor(user: User) -> None:
     if user.role != "mentor":
         raise HTTPException(status_code=403, detail="Only mentors have this profile")
+
+
+def require_student(user: User) -> None:
+    if user.role != "student":
+        raise HTTPException(status_code=403, detail="Only students can view mentors")
+
+
+def directory_profile(profile: MentorProfile, db: Session) -> MentorDirectoryOut:
+    photo = db.query(MentorPhoto).filter(MentorPhoto.user_id == profile.user_id).first()
+    return MentorDirectoryOut(
+        id=profile.user_id,
+        first_name=profile.first_name,
+        last_name=profile.last_name,
+        profession=profile.profession,
+        organization=profile.organization,
+        expertise=profile.expertise,
+        other_expertise=profile.other_expertise,
+        bio=profile.bio,
+        interests=profile.interests,
+        other_interests=profile.other_interests,
+        photo_url=photo_path(photo),
+    )
+
+
+@router.get("/mentors", response_model=list[MentorDirectoryOut])
+def list_mentors(user: CurrentUser, db: DbSession):
+    require_student(user)
+    profiles = db.query(MentorProfile).order_by(
+        MentorProfile.last_name, MentorProfile.first_name
+    ).all()
+    return [directory_profile(profile, db) for profile in profiles]
+
+
+@router.get("/mentors/{mentor_id}", response_model=MentorDirectoryOut)
+def get_mentor(mentor_id: int, user: CurrentUser, db: DbSession):
+    require_student(user)
+    mentor = db.get(User, mentor_id)
+    if mentor is None or mentor.role != "mentor":
+        raise HTTPException(status_code=404, detail="Mentor not found")
+    profile = db.query(MentorProfile).filter(MentorProfile.user_id == mentor_id).first()
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Mentor profile not found")
+    return directory_profile(profile, db)
 
 
 @router.get("/me", response_model=MentorProfileOut)

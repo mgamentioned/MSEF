@@ -72,6 +72,13 @@ export const uploadMentorPhoto = (token, file) => {
 export const deleteMentorPhoto = (token) =>
   request("/mentor-profile/me/photo", { method: "DELETE", token });
 
+// student mentor directory
+export const listMentors = (token) =>
+  request("/mentor-profile/mentors", { token });
+
+export const getMentor = (token, mentorId) =>
+  request(`/mentor-profile/mentors/${mentorId}`, { token });
+
 // mentor availability
 export const getAvailability = (token) => request("/availability/me", { token });
 
@@ -80,3 +87,19 @@ export const saveAvailability = (token, body) =>
 
 export const getMentorSlots = (token, mentorId) =>
   request(`/availability/mentors/${mentorId}/slots`, { token });
+
+// meeting requests
+export const listMyRequests = (token) => request("/meeting-requests/mine", { token });
+
+export const createRequest = (token, body) =>
+  request("/meeting-requests", { method: "POST", body, token });
+
+export const acceptRequest = (token, id, time, meetingLink) =>
+  request(`/meeting-requests/${id}/accept`, {
+    method: "POST",
+    body: { time, meeting_link: meetingLink },
+    token,
+  });
+
+export const declineRequest = (token, id) =>
+  request(`/meeting-requests/${id}/decline`, { method: "POST", token });

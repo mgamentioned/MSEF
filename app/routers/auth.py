@@ -5,12 +5,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.deps import CurrentUser
+from app.mailer import send_email
 from app.models import LoginCode, User
 from app.schemas.auth import RequestCodeIn, TokenOut, VerifyIn
 
@@ -27,7 +28,7 @@ def hash_code(email: str, code: str) -> str:
 
 
 @router.post("/request-code")
-def request_code(data: RequestCodeIn, db: DbSession):
+def request_code(data: RequestCodeIn, db: DbSession, background: BackgroundTasks):
     email = data.email.lower()
     user = db.query(User).filter(User.email == email).first()
 
@@ -44,7 +45,14 @@ def request_code(data: RequestCodeIn, db: DbSession):
             )
         )
         db.commit()
-        print(f"\n*** LOGIN CODE for {email}: {code} ***\n")  # dev only: replace with real email
+        background.add_task(
+            send_email,
+            email,
+            "Your MSEF login code",
+            f"Your MSEF login code is {code}.\n\n"
+            f"It expires in {settings.code_expire_minutes} minutes. "
+            "If you didn't ask for this, you can ignore this email.",
+        )
 
     return {"message": "If that email has an account, a code was sent."}
 

@@ -2,13 +2,18 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { getMe, getMentorProfile, getProfile } from "./api";
 import MentorShell from "./components/MentorShell";
+import StudentShell from "./components/StudentShell";
 import Availability from "./pages/Availability";
 import Invites from "./pages/Invites";
 import Join from "./pages/Join";
 import Login from "./pages/Login";
 import Meetings from "./pages/Meetings";
+import MentorDetail from "./pages/MentorDetail";
 import MentorProfileForm from "./pages/MentorProfileForm";
+import MentorsSelect from "./pages/MentorsSelect";
 import ProfileForm from "./pages/ProfileForm";
+import Requests from "./pages/Requests";
+import StudentMeetings from "./pages/StudentMeetings";
 
 // roles that must fill in a profile, and how to load each one
 const PROFILE_LOADERS = { student: getProfile, mentor: getMentorProfile };
@@ -102,11 +107,17 @@ export default function App() {
     </MentorShell>
   );
 
+  const isStudent = ready && me.role === "student";
+  const inStudentShell = (content) => (
+    <StudentShell onLogout={logout}>{content}</StudentShell>
+  );
+
   let home;
   if (!token) home = <Login onLoggedIn={handleLoggedIn} />;
   else if (!ready) home = <Loading />;
   else if (needsProfile) home = <Navigate to="/profile" replace />;
-  else if (isMentor) home = inShell("Meetings", <Meetings />);
+  else if (isMentor) home = inShell("Meetings", <Meetings token={token} />);
+  else if (isStudent) home = inStudentShell(<StudentMeetings token={token} />);
   else home = <Home me={me} profile={profile} onLogout={logout} />;
 
   let profilePage;
@@ -119,16 +130,34 @@ export default function App() {
     );
     // first-time setup has no sidebar; editing later does
     profilePage = profile ? inShell("My profile", form) : form;
-  } else
-    profilePage = (
+  } else {
+    const form = (
       <ProfileForm token={token} me={me} profile={profile} onSaved={setProfile} />
     );
+    // first-time setup has no navigation; editing later does
+    profilePage = profile ? inStudentShell(form) : form;
+  }
 
   let availabilityPage;
   if (!token) availabilityPage = <Navigate to="/" replace />;
   else if (!ready) availabilityPage = <Loading />;
   else if (me.role !== "mentor") availabilityPage = <Navigate to="/" replace />;
   else availabilityPage = inShell("Availability", <Availability token={token} me={me} />);
+
+  let requestsPage;
+  if (!token) requestsPage = <Navigate to="/" replace />;
+  else if (!ready) requestsPage = <Loading />;
+  else if (me.role !== "mentor") requestsPage = <Navigate to="/" replace />;
+  else requestsPage = inShell("Student requests", <Requests token={token} />);
+
+  // pages only students can see
+  const studentOnly = (content) => {
+    if (!token) return <Navigate to="/" replace />;
+    if (!ready) return <Loading />;
+    if (me.role !== "student") return <Navigate to="/" replace />;
+    if (needsProfile) return <Navigate to="/profile" replace />;
+    return inStudentShell(content);
+  };
 
   return (
     <BrowserRouter>
@@ -140,6 +169,9 @@ export default function App() {
         />
         <Route path="/profile" element={profilePage} />
         <Route path="/availability" element={availabilityPage} />
+        <Route path="/requests" element={requestsPage} />
+        <Route path="/mentors" element={studentOnly(<MentorsSelect token={token} />)} />
+        <Route path="/mentors/:id" element={studentOnly(<MentorDetail token={token} />)} />
         <Route path="*" element={home} />
       </Routes>
     </BrowserRouter>

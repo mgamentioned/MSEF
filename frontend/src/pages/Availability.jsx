@@ -147,7 +147,7 @@ export default function Availability({ token, me }) {
           <h1>Availability</h1>
           <p className="lead">
             Make room for the next great idea. Set the times students can request
-            to meet with you.
+            to meet with you. Students can request times at least 24 hours in advance.
           </p>
         </div>
 

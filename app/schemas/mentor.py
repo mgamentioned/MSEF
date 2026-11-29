@@ -57,3 +57,17 @@ class MentorProfileIn(BaseModel):
 
 class MentorProfileOut(MentorProfileIn):
     model_config = {"from_attributes": True}
+
+
+class MentorDirectoryOut(BaseModel):
+    id: int
+    first_name: Name
+    last_name: Name
+    profession: Profession
+    organization: str | None
+    expertise: list[Expertise]
+    other_expertise: str | None
+    bio: Bio
+    interests: list[Interest]
+    other_interests: str | None
+    photo_url: str | None
