@@ -27,8 +27,11 @@ class InviteInfo(BaseModel):
 class JoinIn(BaseModel):
     token: str
     email: EmailStr
+    parent_email: EmailStr | None = None  # required when the invite is for a student
 
 
 class JoinOut(BaseModel):
     message: str
     role: str
+    needs_parent_approval: bool = False
+    parent_email_hint: str | None = None  # e.g. "j***@gmail.com"

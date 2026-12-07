@@ -454,3 +454,19 @@ a.button-link.secondary-link { background: #fff; border: 1px solid var(--line); 
   .handled-row { flex-wrap: wrap; }
   .handled-row .when { width: auto; }
 }
+
+/* ---- cancel and reschedule ---- */
+.meeting-actions { display: flex; flex-direction: column; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--line); }
+.actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-panel { display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.action-panel textarea { min-height: 72px; }
+.panel-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* ---- parent approval and late-cancel warning ---- */
+.card.wide.stack-24 { gap: 24px; }
+.consent-list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.consent-form { padding-top: 24px; border-top: 1px solid var(--line); }
+.check-row { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 400; line-height: 1.5; cursor: pointer; }
+.check-row input { width: auto; height: auto; margin-top: 3px; accent-color: var(--accent); }
+.warning-box { display: flex; gap: 12px; padding: 12px 14px; background: #fff6f2; border: 1px solid var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.warning-box svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }

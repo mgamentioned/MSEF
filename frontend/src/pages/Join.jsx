@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { checkInvite, joinWithInvite } from "../api";
+import { checkInvite, joinInvite } from "../api";
 import logo from "../assets/logo.png";
 
 export default function Join() {
@@ -10,8 +10,12 @@ export default function Join() {
   const [status, setStatus] = useState("checking"); // checking | valid | invalid | done
   const [role, setRole] = useState("");
   const [email, setEmail] = useState("");
+  const [parentEmail, setParentEmail] = useState("");
+  const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isStudent = role === "student";
 
   useEffect(() => {
     if (!token) {
@@ -31,7 +35,8 @@ export default function Join() {
     setError("");
     setLoading(true);
     try {
-      await joinWithInvite(token, email.trim());
+      const response = await joinInvite(token, email.trim(), isStudent ? parentEmail.trim() : null);
+      setResult(response);
       setStatus("done");
     } catch (err) {
       setError(err.message);
@@ -70,8 +75,9 @@ export default function Join() {
                   with a 6-digit code sent to this email.
                 </p>
               </div>
+
               <div className="stack-8">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">{isStudent ? "Your email *" : "Email"}</label>
                 <input
                   id="email"
                   type="email"
@@ -81,16 +87,57 @@ export default function Join() {
                   required
                 />
               </div>
+
+              {isStudent && (
+                <div className="stack-8">
+                  <label htmlFor="parent-email">Parent or guardian’s email *</label>
+                  <input
+                    id="parent-email"
+                    type="email"
+                    placeholder="parent@example.com"
+                    value={parentEmail}
+                    onChange={(e) => setParentEmail(e.target.value)}
+                    required
+                  />
+                  <p className="hint">
+                    A parent or guardian needs to approve your account before you can
+                    use MSEF. We’ll email them a link to review and approve it. Please
+                    use their own email address, not yours.
+                  </p>
+                </div>
+              )}
+
               <div className="stack-12">
                 <button type="submit" disabled={loading}>
-                  {loading ? "Creating account…" : "Create account"}
+                  {loading
+                    ? "Working…"
+                    : isStudent
+                    ? "Ask my parent to approve"
+                    : "Create account"}
                 </button>
                 {error && <p className="error">{error}</p>}
               </div>
             </form>
           )}
 
-          {status === "done" && (
+          {status === "done" && result?.needs_parent_approval && (
+            <>
+              <h1>Now ask your parent or guardian</h1>
+              <p className="lead">
+                We emailed {result.parent_email_hint} to ask for their permission. Your
+                account is created as soon as they approve, and we’ll email you at {email}.
+              </p>
+              <p className="hint">
+                Their link works for 7 days. If the email doesn’t arrive, ask them to check
+                their spam folder, or send a new one.
+              </p>
+              <button type="button" className="secondary" onClick={() => setStatus("valid")}>
+                Send a new email
+              </button>
+            </>
+          )}
+
+          {status === "done" && !result?.needs_parent_approval && (
             <>
               <h1>You’re all set</h1>
               <p className="lead">

@@ -12,12 +12,21 @@ from app.deps import CurrentUser
 from app.mailer import format_when, send_email
 from app.models import (
     MeetingRequest,
+    MeetingReschedule,
     MentorPhoto,
     MentorProfile,
     MentorSchedule,
     StudentProfile,
     User,
 )
+from app.notify import (
+    Parties,
+    cancelled_email,
+    reschedule_accepted_email,
+    reschedule_declined_email,
+    reschedule_proposed_email,
+)
+from app.reminders import REMINDER_WINDOW
 from app.routers.availability import (
     SESSION_MINUTES,
     accepted_starts,
@@ -26,9 +35,13 @@ from app.routers.availability import (
 )
 from app.schemas.meetings import (
     AcceptIn,
+    CancelIn,
     MentorBrief,
     RequestCreate,
     RequestOut,
+    RescheduleAccept,
+    RescheduleCreate,
+    RescheduleOut,
     StudentBrief,
 )
 
@@ -39,12 +52,20 @@ DbSession = Annotated[Session, Depends(get_db)]
 MAX_PENDING_PER_STUDENT = 5
 
 
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def as_utc(moment: datetime) -> datetime:
     return (
         moment.replace(tzinfo=timezone.utc)
         if moment.tzinfo is None
         else moment.astimezone(timezone.utc)
     )
+
+
+def clean_text(value: str | None) -> str | None:
+    return (value or "").strip() or None
 
 
 def clean_link(raw: str) -> str:
@@ -71,6 +92,51 @@ def require_role(user: User, role: str) -> None:
         raise HTTPException(status_code=403, detail=f"Only {role}s can do this")
 
 
+def party_role(user: User, request: MeetingRequest) -> str:
+    """Which side of this request the user is on. Anyone else is told it doesn't exist."""
+    if user.id == request.student_id:
+        return "student"
+    if user.id == request.mentor_id:
+        return "mentor"
+    raise HTTPException(status_code=404, detail="Request not found")
+
+
+def lock_request(db: Session, request_id: int) -> MeetingRequest:
+    """Loads a request for changing, locking the mentor first and then the request.
+
+    Always locking in this order stops two people changing the same mentor's
+    meetings at the same moment from booking clashing times or deadlocking.
+    """
+    mentor_id = (
+        db.query(MeetingRequest.mentor_id)
+        .filter(MeetingRequest.id == request_id)
+        .scalar()
+    )
+    if mentor_id is None:
+        raise HTTPException(status_code=404, detail="Request not found")
+    db.query(User).filter(User.id == mentor_id).with_for_update().first()
+    return (
+        db.query(MeetingRequest)
+        .filter(MeetingRequest.id == request_id)
+        .with_for_update()
+        .first()
+    )
+
+
+def pending_reschedule(
+    db: Session, request: MeetingRequest
+) -> MeetingReschedule | None:
+    return (
+        db.query(MeetingReschedule)
+        .filter(
+            MeetingReschedule.request_id == request.id,
+            MeetingReschedule.status == "pending",
+        )
+        .with_for_update()
+        .first()
+    )
+
+
 # ---- building responses ----
 
 
@@ -79,6 +145,7 @@ def build_out(
 ) -> list[RequestOut]:
     if not requests:
         return []
+    request_ids = [r.id for r in requests]
     student_ids = {r.student_id for r in requests}
     mentor_ids = {r.mentor_id for r in requests}
     students = {
@@ -98,18 +165,55 @@ def build_out(
         .filter(MentorPhoto.user_id.in_(mentor_ids))
         .all()
     )
+    reschedules = {
+        rs.request_id: rs
+        for rs in db.query(MeetingReschedule)
+        .filter(
+            MeetingReschedule.request_id.in_(request_ids),
+            MeetingReschedule.status == "pending",
+        )
+        .all()
+    }
 
-    now = datetime.now(timezone.utc)
-    taken = []
-    if viewer.role == "mentor":
-        taken = accepted_starts(db, viewer.id, now - timedelta(minutes=SESSION_MINUTES))
+    now = utcnow()
+    # meetings each mentor has already accepted, to flag times that are no longer free
+    taken: dict[int, list[datetime]] = {}
+    rows = (
+        db.query(MeetingRequest.mentor_id, MeetingRequest.scheduled_start)
+        .filter(
+            MeetingRequest.mentor_id.in_(mentor_ids),
+            MeetingRequest.status == "accepted",
+            MeetingRequest.scheduled_start >= now - timedelta(minutes=SESSION_MINUTES),
+        )
+        .all()
+    )
+    for mentor_id, start in rows:
+        taken.setdefault(mentor_id, []).append(as_utc(start))
 
     results = []
     for r in requests:
         proposed = [as_utc(datetime.fromisoformat(t)) for t in r.proposed_times]
         unavailable = []
         if viewer.role == "mentor" and r.status == "pending":
-            unavailable = [t for t in proposed if t <= now or overlaps(t, taken)]
+            unavailable = [
+                t
+                for t in proposed
+                if t <= now or overlaps(t, taken.get(r.mentor_id, []))
+            ]
+
+        reschedule = None
+        rs = reschedules.get(r.id)
+        if rs is not None and r.status == "accepted":
+            times = [as_utc(datetime.fromisoformat(t)) for t in rs.proposed_times]
+            own_start = as_utc(r.scheduled_start) if r.scheduled_start else None
+            others = [t for t in taken.get(r.mentor_id, []) if t != own_start]
+            reschedule = RescheduleOut(
+                proposed_by=rs.proposed_by,
+                proposed_times=times,
+                unavailable_times=[t for t in times if t <= now or overlaps(t, others)],
+                note=rs.note,
+                created_at=as_utc(rs.created_at),
+            )
 
         sp, mp = students.get(r.student_id), mentors.get(r.mentor_id)
         photo_key = photos.get(r.mentor_id)
@@ -126,6 +230,10 @@ def build_out(
                 if r.scheduled_start
                 else None,
                 meeting_link=r.meeting_link if r.status == "accepted" else None,
+                cancelled_by=r.cancelled_by,
+                cancel_reason=r.cancel_reason,
+                cancelled_at=as_utc(r.cancelled_at) if r.cancelled_at else None,
+                reschedule=reschedule,
                 mentor=MentorBrief(
                     id=r.mentor_id,
                     first_name=mp.first_name,
@@ -154,7 +262,7 @@ def build_out(
     return results
 
 
-# ---- endpoints ----
+# ---- requesting and answering ----
 
 
 @router.post("", response_model=RequestOut)
@@ -195,7 +303,7 @@ def create_request(
         )
 
     times = sorted({t.astimezone(timezone.utc) for t in data.times})
-    now = datetime.now(timezone.utc)
+    now = utcnow()
     open_starts = {start for start, _ in open_slots(db, data.mentor_id, now)}
     if any(t not in open_starts for t in times):
         raise HTTPException(
@@ -269,19 +377,12 @@ def my_requests(user: CurrentUser, db: DbSession):
 
 
 def get_own_pending(db: Session, mentor: User, request_id: int) -> MeetingRequest:
-    # lock this mentor's row so two accepts can't book overlapping times at once
-    db.query(User).filter(User.id == mentor.id).with_for_update().first()
-    request = (
-        db.query(MeetingRequest)
-        .filter(MeetingRequest.id == request_id, MeetingRequest.mentor_id == mentor.id)
-        .with_for_update()
-        .first()
-    )
-    if request is None:
+    request = lock_request(db, request_id)
+    if request.mentor_id != mentor.id:
         raise HTTPException(status_code=404, detail="Request not found")
     if request.status != "pending":
         raise HTTPException(
-            status_code=409, detail="This request has already been answered"
+            status_code=409, detail="This request is no longer waiting for a reply"
         )
     return request
 
@@ -305,7 +406,7 @@ def accept_request(
             status_code=400, detail="Choose one of the times the student suggested"
         )
 
-    now = datetime.now(timezone.utc)
+    now = utcnow()
     if chosen <= now:
         raise HTTPException(status_code=400, detail="That time has already passed")
     if overlaps(
@@ -321,6 +422,8 @@ def accept_request(
     request.scheduled_start = chosen
     request.meeting_link = link
     request.responded_at = now
+    if chosen - now < REMINDER_WINDOW:
+        request.reminder_sent_for = chosen  # the confirmation email already covers it
     db.commit()
     db.refresh(request)
 
@@ -356,7 +459,7 @@ def decline_request(
     require_role(user, "mentor")
     request = get_own_pending(db, user, request_id)
     request.status = "declined"
-    request.responded_at = datetime.now(timezone.utc)
+    request.responded_at = utcnow()
     db.commit()
     db.refresh(request)
 
@@ -379,4 +482,258 @@ def decline_request(
         f"{settings.app_url}/mentors\n\n"
         "- MSEF",
     )
+    return build_out(db, [request], user)[0]
+
+
+# ---- cancelling ----
+
+
+@router.post("/{request_id}/cancel", response_model=RequestOut)
+def cancel_request(
+    request_id: int,
+    data: CancelIn,
+    user: CurrentUser,
+    db: DbSession,
+    background: BackgroundTasks,
+):
+    """Either person can cancel a confirmed meeting. A student can also withdraw a waiting request."""
+    request = lock_request(db, request_id)
+    role = party_role(user, request)
+    now = utcnow()
+    reason = clean_text(data.reason)
+
+    if request.status == "pending":
+        if role != "student":
+            raise HTTPException(
+                status_code=403,
+                detail="Decline a waiting request instead of cancelling it",
+            )
+        request.status = "cancelled"
+        request.cancelled_by = "student"
+        request.cancel_reason = reason
+        request.cancelled_at = now
+        db.commit()
+        db.refresh(request)
+        return build_out(db, [request], user)[0]
+
+    if request.status != "accepted":
+        raise HTTPException(status_code=409, detail="This meeting can't be cancelled")
+    start = as_utc(request.scheduled_start)
+    if start <= now:
+        raise HTTPException(status_code=409, detail="This meeting has already started")
+
+    request.status = "cancelled"
+    request.cancelled_by = role
+    request.cancel_reason = reason
+    request.cancelled_at = now
+    # a move that was waiting for an answer no longer matters
+    db.query(MeetingReschedule).filter(
+        MeetingReschedule.request_id == request.id,
+        MeetingReschedule.status == "pending",
+    ).update({"status": "withdrawn", "responded_at": now}, synchronize_session=False)
+    db.commit()
+    db.refresh(request)
+
+    background.add_task(
+        send_email, *cancelled_email(Parties(db, request), start, role, reason)
+    )
+    return build_out(db, [request], user)[0]
+
+
+# ---- rescheduling a confirmed meeting ----
+
+
+@router.post("/{request_id}/reschedule", response_model=RequestOut)
+def propose_reschedule(
+    request_id: int,
+    data: RescheduleCreate,
+    user: CurrentUser,
+    db: DbSession,
+    background: BackgroundTasks,
+):
+    """Either person suggests up to 3 new times. The meeting stays put until the other person chooses."""
+    request = lock_request(db, request_id)
+    role = party_role(user, request)
+    if request.status != "accepted":
+        raise HTTPException(
+            status_code=409, detail="Only confirmed meetings can be rescheduled"
+        )
+    now = utcnow()
+    start = as_utc(request.scheduled_start)
+    if start <= now:
+        raise HTTPException(status_code=409, detail="This meeting has already started")
+    if pending_reschedule(db, request) is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="There's already a reschedule request waiting for a reply",
+        )
+
+    link = clean_text(data.meeting_link)
+    if link:
+        if role != "mentor":
+            raise HTTPException(
+                status_code=400, detail="Only the mentor can change the meeting link"
+            )
+        link = clean_link(link)
+
+    times = sorted({t.astimezone(timezone.utc) for t in data.times})
+    open_starts = {s for s, _ in open_slots(db, request.mentor_id, now)}
+    if any(t not in open_starts for t in times):
+        raise HTTPException(
+            status_code=400,
+            detail="One of those times isn't available any more. Please choose again.",
+        )
+
+    proposal = MeetingReschedule(
+        request_id=request.id,
+        proposed_by=role,
+        proposed_times=[t.isoformat() for t in times],
+        note=clean_text(data.note),
+        new_link=link,
+    )
+    db.add(proposal)
+    db.commit()
+    db.refresh(request)
+
+    background.add_task(
+        send_email,
+        *reschedule_proposed_email(
+            Parties(db, request), start, role, times, proposal.note
+        ),
+    )
+    return build_out(db, [request], user)[0]
+
+
+@router.post("/{request_id}/reschedule/accept", response_model=RequestOut)
+def accept_reschedule(
+    request_id: int,
+    data: RescheduleAccept,
+    user: CurrentUser,
+    db: DbSession,
+    background: BackgroundTasks,
+):
+    """The other person picks one of the suggested times, and the meeting moves."""
+    request = lock_request(db, request_id)
+    role = party_role(user, request)
+    if request.status != "accepted":
+        raise HTTPException(
+            status_code=409, detail="This meeting is no longer scheduled"
+        )
+    proposal = pending_reschedule(db, request)
+    if proposal is None:
+        raise HTTPException(
+            status_code=404, detail="There's no reschedule request to answer"
+        )
+    if proposal.proposed_by == role:
+        raise HTTPException(
+            status_code=403, detail="You can't answer your own reschedule request"
+        )
+
+    now = utcnow()
+    old_start = as_utc(request.scheduled_start)
+    if old_start <= now:
+        raise HTTPException(status_code=409, detail="This meeting has already started")
+
+    chosen = data.time.astimezone(timezone.utc)
+    proposed = [as_utc(datetime.fromisoformat(t)) for t in proposal.proposed_times]
+    if chosen not in proposed:
+        raise HTTPException(status_code=400, detail="Choose one of the suggested times")
+    if chosen <= now:
+        raise HTTPException(status_code=400, detail="That time has already passed")
+    others = [
+        t
+        for t in accepted_starts(
+            db, request.mentor_id, now - timedelta(minutes=SESSION_MINUTES)
+        )
+        if t != old_start
+    ]
+    if overlaps(chosen, others):
+        raise HTTPException(status_code=409, detail="That time is no longer free")
+
+    new_link = clean_text(data.meeting_link)
+    if new_link:
+        if role != "mentor":
+            raise HTTPException(
+                status_code=400, detail="Only the mentor can change the meeting link"
+            )
+        new_link = clean_link(new_link)
+    elif proposal.new_link:
+        new_link = (
+            proposal.new_link
+        )  # the mentor suggested this link along with the new times
+
+    request.scheduled_start = chosen
+    if new_link:
+        request.meeting_link = new_link
+    if chosen - now < REMINDER_WINDOW:
+        request.reminder_sent_for = chosen  # this email already covers the reminder
+    proposal.status = "accepted"
+    proposal.chosen_time = chosen
+    proposal.responded_at = now
+    db.commit()
+    db.refresh(request)
+
+    background.add_task(
+        send_email,
+        *reschedule_accepted_email(
+            Parties(db, request), proposal.proposed_by, chosen, request.meeting_link
+        ),
+    )
+    return build_out(db, [request], user)[0]
+
+
+@router.post("/{request_id}/reschedule/decline", response_model=RequestOut)
+def decline_reschedule(
+    request_id: int, user: CurrentUser, db: DbSession, background: BackgroundTasks
+):
+    """The other person says no. The meeting stays at its current time."""
+    request = lock_request(db, request_id)
+    role = party_role(user, request)
+    if request.status != "accepted":
+        raise HTTPException(
+            status_code=409, detail="This meeting is no longer scheduled"
+        )
+    proposal = pending_reschedule(db, request)
+    if proposal is None:
+        raise HTTPException(
+            status_code=404, detail="There's no reschedule request to answer"
+        )
+    if proposal.proposed_by == role:
+        raise HTTPException(
+            status_code=403, detail="You can't answer your own reschedule request"
+        )
+
+    proposal.status = "declined"
+    proposal.responded_at = utcnow()
+    db.commit()
+    db.refresh(request)
+
+    background.add_task(
+        send_email,
+        *reschedule_declined_email(
+            Parties(db, request), proposal.proposed_by, as_utc(request.scheduled_start)
+        ),
+    )
+    return build_out(db, [request], user)[0]
+
+
+@router.post("/{request_id}/reschedule/withdraw", response_model=RequestOut)
+def withdraw_reschedule(request_id: int, user: CurrentUser, db: DbSession):
+    """The person who asked takes their request back."""
+    request = lock_request(db, request_id)
+    role = party_role(user, request)
+    proposal = pending_reschedule(db, request)
+    if proposal is None:
+        raise HTTPException(
+            status_code=404, detail="There's no reschedule request to withdraw"
+        )
+    if proposal.proposed_by != role:
+        raise HTTPException(
+            status_code=403, detail="Only the person who asked can withdraw it"
+        )
+
+    proposal.status = "withdrawn"
+    proposal.responded_at = utcnow()
+    db.commit()
+    db.refresh(request)
     return build_out(db, [request], user)[0]

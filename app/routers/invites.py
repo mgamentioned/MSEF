@@ -2,12 +2,21 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.consent import (
+    CONSENT_VALID_DAYS,
+    MAX_CONSENT_EMAILS_PER_DAY,
+    consent_request_email,
+    hash_token,
+    mask_email,
+)
 from app.database import get_db
 from app.deps import CurrentUser
-from app.models import Invite, User
+from app.mailer import send_email
+from app.models import Invite, PendingSignup, User
 from app.schemas.invites import (
     InviteCreate,
     InviteInfo,
@@ -95,7 +104,7 @@ def check_invite(token: str, db: DbSession):
 
 
 @router.post("/join", response_model=JoinOut)
-def join(data: JoinIn, db: DbSession):
+def join(data: JoinIn, db: DbSession, background: BackgroundTasks):
     email = data.email.lower()
 
     # lock the invite row so two people can't use the last spot at the same time
@@ -111,8 +120,65 @@ def join(data: JoinIn, db: DbSession):
             detail="An account with this email already exists. Please log in.",
         )
 
-    db.add(User(email=email, role=invite.role, invite_id=invite.id))
-    invite.use_count += 1
+    if invite.role != "student":
+        # teachers and mentors are adults, so they get their account straight away
+        db.add(User(email=email, role=invite.role, invite_id=invite.id))
+        invite.use_count += 1
+        db.commit()
+        return JoinOut(message="Account created. You can now log in.", role=invite.role)
+
+    # Students need a parent or guardian's permission first. No account exists yet:
+    # it is created when the parent approves (see routers/signups.py).
+    parent = (data.parent_email or "").strip().lower()
+    if not parent:
+        raise HTTPException(
+            status_code=400, detail="Enter a parent or guardian's email address."
+        )
+    if parent == email:
+        raise HTTPException(
+            status_code=400,
+            detail="The parent or guardian's email has to be different from your own.",
+        )
+
+    now = datetime.now(timezone.utc)
+    recent = (
+        db.query(PendingSignup)
+        .filter(
+            or_(
+                PendingSignup.student_email == email,
+                PendingSignup.parent_email == parent,
+            ),
+            PendingSignup.created_at >= now - timedelta(days=1),
+        )
+        .count()
+    )
+    if recent >= MAX_CONSENT_EMAILS_PER_DAY:
+        raise HTTPException(
+            status_code=429,
+            detail="We've already sent several approval emails. Please try again tomorrow.",
+        )
+
+    # a new request replaces any earlier one from this student, so only the latest link works
+    db.query(PendingSignup).filter(
+        PendingSignup.student_email == email, PendingSignup.status == "pending"
+    ).update({"status": "replaced"}, synchronize_session=False)
+
+    token = secrets.token_urlsafe(32)
+    db.add(
+        PendingSignup(
+            invite_id=invite.id,
+            student_email=email,
+            parent_email=parent,
+            token_hash=hash_token(token),
+            expires_at=now + timedelta(days=CONSENT_VALID_DAYS),
+        )
+    )
     db.commit()
 
-    return JoinOut(message="Account created. You can now log in.", role=invite.role)
+    background.add_task(send_email, *consent_request_email(parent, email, token))
+    return JoinOut(
+        message="We've asked your parent or guardian to approve your account.",
+        role="student",
+        needs_parent_approval=True,
+        parent_email_hint=mask_email(parent),
+    )

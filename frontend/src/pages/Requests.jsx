@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Check, Info } from "lucide-react";
 import { acceptRequest, declineRequest, listMyRequests } from "../api";
+import RescheduleResponse from "../components/RescheduleResponse";
 import { SUPPORT_LABELS } from "../lib/labels";
-import { SESSION_MINUTES, browserTz, fmtRange, fmtShortDay, timeAgo, tzAbbr } from "../lib/time";
+import { SESSION_MINUTES, browserTz, fmtRange, fmtShortDay, isPast, timeAgo, tzAbbr } from "../lib/time";
 
 const initials = (s) => (s.first_name[0] + s.last_name[0]).toUpperCase();
 
@@ -130,6 +131,30 @@ function RequestCard({ request, token, onDone }) {
   );
 }
 
+// a student asking to move a meeting that is already confirmed
+function RescheduleCard({ request, token, onDone }) {
+  const s = request.student;
+  return (
+    <article className="request-card">
+      <div className="req-head">
+        <div className="avatar-sm">{initials(s)}</div>
+        <div className="stack-4 grow">
+          <strong>{s.first_name} {s.last_name}</strong>
+          <span className="hint">Grade {s.grade} · {s.school}</span>
+        </div>
+        <div className="stack-4 align-end">
+          <span className="status-pill pending">Reschedule requested</span>
+          <span className="hint">{timeAgo(request.reschedule.created_at)}</span>
+        </div>
+      </div>
+      <span className="caps">PROJECT · {s.project_title}</span>
+      <RescheduleResponse token={token} request={request} role="mentor" onDone={onDone} />
+    </article>
+  );
+}
+
+const handledAt = (r) => r.cancelled_at ?? r.responded_at ?? r.created_at;
+
 export default function Requests({ token }) {
   const [requests, setRequests] = useState(null); // null = still loading
   const [error, setError] = useState("");
@@ -147,9 +172,13 @@ export default function Requests({ token }) {
   }, [token]);
 
   const pending = (requests ?? []).filter((r) => r.status === "pending");
+  const moves = (requests ?? []).filter(
+    (r) => r.status === "accepted" && r.reschedule?.proposed_by === "student" && !isPast(r.scheduled_start)
+  );
+  const reviewCount = pending.length + moves.length;
   const handled = (requests ?? [])
     .filter((r) => r.status !== "pending")
-    .sort((a, b) => new Date(b.responded_at) - new Date(a.responded_at))
+    .sort((a, b) => new Date(handledAt(b)) - new Date(handledAt(a)))
     .slice(0, 20);
 
   function done(message) {
@@ -175,7 +204,7 @@ export default function Requests({ token }) {
       <div className="queue-nav">
         <div className="view-switch">
           <button type="button" className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}>
-            Needs review ({pending.length})
+            Needs review ({reviewCount})
           </button>
           <button type="button" className={tab === "handled" ? "on" : ""} onClick={() => setTab("handled")}>
             Recently handled ({handled.length})
@@ -191,7 +220,7 @@ export default function Requests({ token }) {
           {tab === "review" && requests !== null && (
             <>
               <h2 className="mono-h">Needs your review</h2>
-              {pending.length === 0 ? (
+              {reviewCount === 0 ? (
                 <div className="empty-card">
                   <div className="stack-8">
                     <strong>You’re all caught up</strong>
@@ -199,7 +228,14 @@ export default function Requests({ token }) {
                   </div>
                 </div>
               ) : (
-                pending.map((r) => <RequestCard key={r.id} request={r} token={token} onDone={done} />)
+                <>
+                  {moves.map((r) => (
+                    <RescheduleCard key={`move-${r.id}`} request={r} token={token} onDone={done} />
+                  ))}
+                  {pending.map((r) => (
+                    <RequestCard key={r.id} request={r} token={token} onDone={done} />
+                  ))}
+                </>
               )}
             </>
           )}
@@ -208,7 +244,7 @@ export default function Requests({ token }) {
             <>
               <h2 className="mono-h">Recently handled</h2>
               {handled.length === 0 ? (
-                <p className="hint">Requests you accept or decline will be listed here.</p>
+                <p className="hint">Requests you accept, decline, or cancel will be listed here.</p>
               ) : (
                 <div className="handled-list">
                   {handled.map((r) => (
@@ -220,14 +256,21 @@ export default function Requests({ token }) {
                         </span>
                       </div>
                       <span className="hint when">
-                        {r.status === "accepted"
-                          ? `${fmtShortDay(r.scheduled_start)} · ${fmtRange(r.scheduled_start)} ${tzAbbr(r.scheduled_start)}`
-                          : "No meeting scheduled"}
+                        {r.status === "accepted" &&
+                          `${fmtShortDay(r.scheduled_start)} · ${fmtRange(r.scheduled_start)} ${tzAbbr(r.scheduled_start)}`}
+                        {r.status === "declined" && "No meeting scheduled"}
+                        {r.status === "cancelled" &&
+                          (r.cancelled_by === "mentor" ? "Cancelled by you" : "Cancelled by the student")}
                       </span>
-                      <span className={"status-pill " + (r.status === "accepted" ? "ok" : "no")}>
-                        {r.status === "accepted" ? "Accepted" : "Declined"}
+                      <span
+                        className={
+                          "status-pill " +
+                          (r.status === "accepted" ? "ok" : "no")
+                        }
+                      >
+                        {r.status === "accepted" ? "Accepted" : r.status === "cancelled" ? "Cancelled" : "Declined"}
                       </span>
-                      <span className="hint">{fmtShortDay(r.responded_at)}</span>
+                      <span className="hint">{fmtShortDay(handledAt(r))}</span>
                     </div>
                   ))}
                 </div>
@@ -252,6 +295,13 @@ export default function Requests({ token }) {
               <p className="hint">
                 If none of the times work, decline. The student is told kindly and can try
                 other times.
+              </p>
+            </div>
+            <div className="stack-4">
+              <strong className="small-text">Reschedule requests</strong>
+              <p className="hint">
+                If a student needs to move a confirmed meeting, their current time stays
+                until you choose a new one or keep it.
               </p>
             </div>
           </div>

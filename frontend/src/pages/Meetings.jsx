@@ -3,22 +3,40 @@ import { Link } from "react-router-dom";
 import { CalendarDays, Check, Inbox, Info, Video } from "lucide-react";
 import { listMyRequests } from "../api";
 import DateTile from "../components/DateTile";
+import MeetingActions from "../components/MeetingActions";
 import { SESSION_MINUTES, fmtDay, fmtRange, isPast, tzAbbr } from "../lib/time";
 
 export default function Meetings({ token }) {
   const [requests, setRequests] = useState(null); // null = still loading
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    listMyRequests(token)
+  function load() {
+    return listMyRequests(token)
       .then(setRequests)
       .catch((err) => setError(err.message));
+  }
+
+  useEffect(() => {
+    load();
   }, [token]);
+
+  function done(message) {
+    setNotice(message);
+    load();
+  }
 
   const upcoming = (requests ?? [])
     .filter((r) => r.status === "accepted" && !isPast(r.scheduled_start))
     .sort((a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start));
-  const pendingCount = (requests ?? []).filter((r) => r.status === "pending").length;
+  const cancelled = (requests ?? [])
+    .filter((r) => r.status === "cancelled" && r.scheduled_start)
+    .sort((a, b) => new Date(b.cancelled_at) - new Date(a.cancelled_at))
+    .slice(0, 5);
+  // new requests, plus students asking to move a confirmed meeting
+  const waitingCount =
+    (requests ?? []).filter((r) => r.status === "pending").length +
+    upcoming.filter((r) => r.reschedule?.proposed_by === "student").length;
 
   return (
     <div className="meetings">
@@ -30,14 +48,21 @@ export default function Meetings({ token }) {
         </p>
       </div>
 
-      {pendingCount > 0 && (
+      {notice && (
+        <div className="notice-bar">
+          <Check size={18} />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {waitingCount > 0 && (
         <Link to="/requests" className="notice-bar link-bar">
           <Inbox size={18} />
           <span>
             <strong>
-              {pendingCount} student {pendingCount === 1 ? "request is" : "requests are"} waiting for you.
+              {waitingCount} student {waitingCount === 1 ? "request is" : "requests are"} waiting for you.
             </strong>{" "}
-            Choose a time and add your meeting link.
+            Review them and reply.
           </span>
           <span className="notice-action">Review requests</span>
         </Link>
@@ -92,13 +117,36 @@ export default function Meetings({ token }) {
                 Open meeting link
               </a>
             </div>
+            <MeetingActions token={token} request={r} role="mentor" onDone={done} />
           </article>
         ))}
       </section>
 
+      {cancelled.length > 0 && (
+        <section className="stack-12">
+          <h2 className="mono-h">Cancelled meetings</h2>
+          {cancelled.map((r) => (
+            <article className="meeting-card" key={r.id}>
+              <div className="meeting-main">
+                <div className="meeting-info">
+                  <strong>
+                    {r.student.first_name} {r.student.last_name} · {fmtDay(r.scheduled_start)}
+                  </strong>
+                  <span className="hint">
+                    Cancelled {r.cancelled_by === "mentor" ? "by you" : "by the student"}
+                  </span>
+                  {r.cancel_reason && <p className="quote">“{r.cancel_reason}”</p>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
       <p className="note">
         <Info size={14} />
-        Students are told by email when you accept or decline a request.
+        Students are told by email when you accept, decline, cancel, or reschedule. We also
+        email you both a reminder the day before each meeting.
       </p>
     </div>
   );

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, Check, Clock3, User, Video } from "lucide-react";
-import { listMyRequests, photoSrc } from "../api";
+import { cancelRequest, listMyRequests, photoSrc } from "../api";
 import DateTile from "../components/DateTile";
+import MeetingActions from "../components/MeetingActions";
 import { SESSION_MINUTES, fmtDay, fmtRange, isPast, timeAgo, tzAbbr } from "../lib/time";
 
 function MentorAvatar({ mentor }) {
@@ -17,21 +18,77 @@ function MentorAvatar({ mentor }) {
   );
 }
 
+// takes back a request that is still waiting for the mentor
+function WithdrawButton({ token, request, onDone }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function withdraw() {
+    setBusy(true);
+    setError("");
+    try {
+      await cancelRequest(token, request.id, "");
+      onDone(`Request to ${request.mentor.first_name} withdrawn.`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button type="button" className="secondary small" onClick={() => setConfirming(true)}>
+        Withdraw request
+      </button>
+    );
+  }
+  return (
+    <div className="stack-8 align-end">
+      <span className="hint">Withdraw this request?</span>
+      <div className="actions-row">
+        <button type="button" className="secondary small" disabled={busy} onClick={() => setConfirming(false)}>
+          Keep it
+        </button>
+        <button type="button" className="small" disabled={busy} onClick={withdraw}>
+          {busy ? "Working…" : "Yes, withdraw"}
+        </button>
+      </div>
+      {error && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
 export default function StudentMeetings({ token }) {
   const [requests, setRequests] = useState(null); // null = still loading
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    listMyRequests(token)
+  function load() {
+    return listMyRequests(token)
       .then(setRequests)
       .catch((err) => setError(err.message));
+  }
+
+  useEffect(() => {
+    load();
   }, [token]);
+
+  function done(message) {
+    setNotice(message);
+    load();
+  }
 
   const upcoming = (requests ?? [])
     .filter((r) => r.status === "accepted" && !isPast(r.scheduled_start))
     .sort((a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start));
   const pending = (requests ?? []).filter((r) => r.status === "pending");
   const declined = (requests ?? []).filter((r) => r.status === "declined").slice(0, 5);
+  // confirmed meetings that were cancelled (not requests that were only withdrawn)
+  const cancelled = (requests ?? [])
+    .filter((r) => r.status === "cancelled" && r.scheduled_start)
+    .sort((a, b) => new Date(b.cancelled_at) - new Date(a.cancelled_at))
+    .slice(0, 5);
   const nothing = upcoming.length === 0 && pending.length === 0;
 
   return (
@@ -46,6 +103,12 @@ export default function StudentMeetings({ token }) {
       </div>
 
       <div className="dir">
+        {notice && (
+          <div className="notice-bar">
+            <Check size={18} />
+            <span>{notice}</span>
+          </div>
+        )}
         {error && <p className="error">{error}</p>}
         {requests === null && !error && <p className="hint">Loading…</p>}
 
@@ -99,8 +162,10 @@ export default function StudentMeetings({ token }) {
                     Join meeting
                   </a>
                 </div>
+                <MeetingActions token={token} request={r} role="student" onDone={done} />
               </article>
             ))}
+            <p className="hint">We’ll email you a reminder the day before each meeting.</p>
           </section>
         )}
 
@@ -127,10 +192,34 @@ export default function StudentMeetings({ token }) {
                       ))}
                     </ul>
                   </div>
-                  <div className="stack-4 align-end">
+                  <div className="stack-8 align-end">
                     <span className="status-pill pending"><Clock3 size={14} /> Waiting for {r.mentor.first_name}</span>
                     <span className="hint">{timeAgo(r.created_at)}</span>
+                    <WithdrawButton token={token} request={r} onDone={done} />
                   </div>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {cancelled.length > 0 && (
+          <section className="stack-16">
+            <h2 className="mono-h">Cancelled meetings</h2>
+            {cancelled.map((r) => (
+              <article className="meeting-card" key={r.id}>
+                <div className="meeting-main">
+                  <MentorAvatar mentor={r.mentor} />
+                  <div className="meeting-info">
+                    <strong>
+                      Your meeting with {r.mentor.first_name} on {fmtDay(r.scheduled_start)} was
+                      cancelled {r.cancelled_by === "student" ? "by you" : `by ${r.mentor.first_name}`}
+                    </strong>
+                    {r.cancel_reason && <p className="quote">“{r.cancel_reason}”</p>}
+                  </div>
+                  <Link to={`/mentors/${r.mentor.id}`} className="button-link inline-button">
+                    Find a new time
+                  </Link>
                 </div>
               </article>
             ))}

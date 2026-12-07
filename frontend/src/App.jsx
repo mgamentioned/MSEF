@@ -14,6 +14,7 @@ import MentorsSelect from "./pages/MentorsSelect";
 import ProfileForm from "./pages/ProfileForm";
 import Requests from "./pages/Requests";
 import StudentMeetings from "./pages/StudentMeetings";
+import Consent from "./pages/Consent";
 
 // roles that must fill in a profile, and how to load each one
 const PROFILE_LOADERS = { student: getProfile, mentor: getMentorProfile };
@@ -173,6 +174,7 @@ export default function App() {
         <Route path="/mentors" element={studentOnly(<MentorsSelect token={token} />)} />
         <Route path="/mentors/:id" element={studentOnly(<MentorDetail token={token} />)} />
         <Route path="*" element={home} />
+        <Route path="/consent" element={<Consent />} />
       </Routes>
     </BrowserRouter>
   );
