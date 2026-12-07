@@ -16,7 +16,7 @@ const STUDENT_CAN = [
 const DATA_KEPT =
   "Your student’s name, school, grade, email address, and science fair project details, plus a record of their meeting requests and meetings.";
 const WHO_SEES =
-  "Mentors can see the name, school, grade, and project details of students who ask to meet them. Mentors do not see student email addresses. MSEF staff who run the program can also see this information.";
+  "Mentors can see the name, school, grade, and project details of students who ask to meet them. Mentors do not see student email addresses until a match has been approved. MSEF staff who run the program can also see this information.";
 
 const CLOSED = {
   approved: "This request has already been approved. Thank you!",

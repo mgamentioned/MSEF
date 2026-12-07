@@ -8,13 +8,15 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     code_expire_minutes: int = 10
 
-    # Email. "console" prints emails in the terminal; "smtp" sends them for real.
-    email_backend: str = "console"
-    email_from: str = "MSEF <no-reply@example.org>"
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_user: str = ""
-    smtp_password: str = ""
+    # Email. "console" prints emails in the terminal; "graph" sends them via Microsoft Graph.
+    email_backend: str = "graph"
+
+    # Microsoft Entra ID app registration (certificate auth)
+    graph_tenant_id: str = ""
+    graph_client_id: str = ""
+    graph_cert_path: str = ""  # PEM file containing the private key
+    graph_cert_thumbprint: str = ""  # SHA-1 thumbprint, hex, no colons
+    graph_sender: str = ""  # mailbox UPN, e.g. no-reply@yourdomain.org
 
     # The website's public address, used for links inside emails.
     app_url: str = "http://localhost:5173"
