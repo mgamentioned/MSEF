@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -23,9 +23,9 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 def as_utc(moment: datetime) -> datetime:
     return (
-        moment.replace(tzinfo=timezone.utc)
+        moment.replace(tzinfo=UTC)
         if moment.tzinfo is None
-        else moment.astimezone(timezone.utc)
+        else moment.astimezone(UTC)
     )
 
 
@@ -43,7 +43,7 @@ def find_signup(db: Session, token: str, lock: bool = False) -> PendingSignup:
 
 def effective_status(signup: PendingSignup) -> str:
     if signup.status == "pending" and as_utc(signup.expires_at) <= datetime.now(
-        timezone.utc
+        UTC
     ):
         return "expired"
     return signup.status
@@ -107,7 +107,7 @@ def approve(token: str, data: ApproveIn, db: DbSession, background: BackgroundTa
     signup.status = "approved"
     signup.parent_name = data.parent_name
     signup.consent_version = CONSENT_VERSION
-    signup.responded_at = datetime.now(timezone.utc)
+    signup.responded_at = datetime.now(UTC)
     db.commit()
 
     for message in consent_approved_emails(
@@ -125,7 +125,7 @@ def decline(token: str, db: DbSession, background: BackgroundTasks):
     signup = find_signup(db, token, lock=True)
     require_open(signup)
     signup.status = "declined"
-    signup.responded_at = datetime.now(timezone.utc)
+    signup.responded_at = datetime.now(UTC)
     db.commit()
 
     background.add_task(send_email, *consent_declined_email(signup.student_email))

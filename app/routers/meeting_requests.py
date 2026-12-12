@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -53,14 +53,14 @@ MAX_PENDING_PER_STUDENT = 5
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def as_utc(moment: datetime) -> datetime:
     return (
-        moment.replace(tzinfo=timezone.utc)
+        moment.replace(tzinfo=UTC)
         if moment.tzinfo is None
-        else moment.astimezone(timezone.utc)
+        else moment.astimezone(UTC)
     )
 
 
@@ -302,7 +302,7 @@ def create_request(
             detail=f"You can have up to {MAX_PENDING_PER_STUDENT} requests waiting at once.",
         )
 
-    times = sorted({t.astimezone(timezone.utc) for t in data.times})
+    times = sorted({t.astimezone(UTC) for t in data.times})
     now = utcnow()
     open_starts = {start for start, _ in open_slots(db, data.mentor_id, now)}
     if any(t not in open_starts for t in times):
@@ -316,7 +316,7 @@ def create_request(
         try:
             ZoneInfo(data.timezone)
             student_tz = data.timezone
-        except Exception:
+        except Exception:  # noqa: BLE001
             student_tz = None
 
     request = MeetingRequest(
@@ -399,7 +399,7 @@ def accept_request(
     require_role(user, "mentor")
     request = get_own_pending(db, user, request_id)
 
-    chosen = data.time.astimezone(timezone.utc)
+    chosen = data.time.astimezone(UTC)
     proposed = [as_utc(datetime.fromisoformat(t)) for t in request.proposed_times]
     if chosen not in proposed:
         raise HTTPException(
@@ -576,7 +576,7 @@ def propose_reschedule(
             )
         link = clean_link(link)
 
-    times = sorted({t.astimezone(timezone.utc) for t in data.times})
+    times = sorted({t.astimezone(UTC) for t in data.times})
     open_starts = {s for s, _ in open_slots(db, request.mentor_id, now)}
     if any(t not in open_starts for t in times):
         raise HTTPException(
@@ -634,7 +634,7 @@ def accept_reschedule(
     if old_start <= now:
         raise HTTPException(status_code=409, detail="This meeting has already started")
 
-    chosen = data.time.astimezone(timezone.utc)
+    chosen = data.time.astimezone(UTC)
     proposed = [as_utc(datetime.fromisoformat(t)) for t in proposal.proposed_times]
     if chosen not in proposed:
         raise HTTPException(status_code=400, detail="Choose one of the suggested times")

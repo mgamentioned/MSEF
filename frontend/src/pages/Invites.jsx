@@ -64,7 +64,7 @@ export default function Invites({ token, me }) {
             <h1>Invite links</h1>
             <p className="lead">
               {me.role === "admin"
-                ? "Create a single-use link to invite a teacher or a mentor."
+                ? "Create a single-use link to invite an admin, teacher, or mentor."
                 : "Create a link to invite students. Share it with your class."}
             </p>
           </div>
@@ -84,6 +84,7 @@ export default function Invites({ token, me }) {
                     >
                       <option value="teacher">Teacher</option>
                       <option value="mentor">Mentor</option>
+                      <option value="admin">Admin</option>
                     </select>
                   </div>
                 )}

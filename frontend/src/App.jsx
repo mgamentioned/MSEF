@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { getMe, getMentorProfile, getProfile } from "./api";
+import AdminShell from "./components/AdminShell";
 import MentorShell from "./components/MentorShell";
 import StudentShell from "./components/StudentShell";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminUsers from "./pages/AdminUsers";
 import Availability from "./pages/Availability";
 import Invites from "./pages/Invites";
 import Join from "./pages/Join";
@@ -66,12 +69,12 @@ export default function App() {
     setToken(newToken);
   }
 
-  function logout() {
+  const logout = useCallback(() => {
     localStorage.removeItem("token");
     setToken(null);
     setMe(null);
     setProfile(undefined);
-  }
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -80,7 +83,7 @@ export default function App() {
       .catch((err) => {
         if (err.status === 401) logout(); // token expired or invalid
       });
-  }, [token]);
+  }, [token, logout]);
 
   useEffect(() => {
     if (!me) return;
@@ -95,13 +98,14 @@ export default function App() {
         if (err.status === 404) setProfile(null);
         else if (err.status === 401) logout();
       });
-  }, [me]);
+  }, [me, token, logout]);
 
   const ready = Boolean(token && me && profile !== undefined);
   const hasProfileRole = ready && me.role in PROFILE_LOADERS;
   const needsProfile = hasProfileRole && profile === null;
 
   const isMentor = ready && me.role === "mentor";
+  const isAdmin = ready && me.role === "admin";
   const inShell = (title, content) => (
     <MentorShell me={me} profile={profile} title={title} onLogout={logout}>
       {content}
@@ -112,6 +116,11 @@ export default function App() {
   const inStudentShell = (content) => (
     <StudentShell onLogout={logout}>{content}</StudentShell>
   );
+  const inAdminShell = (title, content) => (
+    <AdminShell me={me} title={title} onLogout={logout}>
+      {content}
+    </AdminShell>
+  );
 
   let home;
   if (!token) home = <Login onLoggedIn={handleLoggedIn} />;
@@ -119,7 +128,30 @@ export default function App() {
   else if (needsProfile) home = <Navigate to="/profile" replace />;
   else if (isMentor) home = inShell("Meetings", <Meetings token={token} />);
   else if (isStudent) home = inStudentShell(<StudentMeetings token={token} />);
+  else if (isAdmin) home = <Navigate to="/admin" replace />;
   else home = <Home me={me} profile={profile} onLogout={logout} />;
+
+  let adminPage;
+  if (!token) adminPage = <Navigate to="/" replace />;
+  else if (!ready) adminPage = <Loading />;
+  else if (me.role !== "admin") adminPage = <Navigate to="/" replace />;
+  else {
+    adminPage = inAdminShell(
+      "Dashboard",
+      <AdminDashboard token={token} onUnauthorized={logout} />
+    );
+  }
+
+  let adminUsersPage;
+  if (!token) adminUsersPage = <Navigate to="/" replace />;
+  else if (!ready) adminUsersPage = <Loading />;
+  else if (me.role !== "admin") adminUsersPage = <Navigate to="/" replace />;
+  else {
+    adminUsersPage = inAdminShell(
+      "Members",
+      <AdminUsers token={token} onUnauthorized={logout} />
+    );
+  }
 
   let profilePage;
   if (!token) profilePage = <Navigate to="/" replace />;
@@ -163,6 +195,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/admin" element={adminPage} />
+        <Route path="/admin/users" element={adminUsersPage} />
         <Route path="/join" element={<Join />} />
         <Route
           path="/invites"

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import or_
 
@@ -16,7 +16,7 @@ def send_due_reminders(now: datetime | None = None) -> int:
     Each meeting time is reminded once. A meeting that is moved gets a fresh
     reminder for its new time. Returns how many meetings were reminded.
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     sent = 0
     with SessionLocal() as db:
         due_ids = [
@@ -50,7 +50,7 @@ def send_due_reminders(now: datetime | None = None) -> int:
                 continue
             db.refresh(request)
             if start.tzinfo is None:
-                start = start.replace(tzinfo=timezone.utc)
+                start = start.replace(tzinfo=UTC)
             for message in reminder_emails(
                 Parties(db, request), start, request.meeting_link
             ):

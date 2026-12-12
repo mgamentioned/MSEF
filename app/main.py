@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.reminders import send_due_reminders
 from app.routers import (
+    admin,
     auth,
     availability,
     invites,
@@ -43,12 +44,17 @@ app = FastAPI(title="MSEF", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        origin.strip()
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(availability.router)
 app.include_router(invites.router)
 app.include_router(profile.router)

@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -31,22 +31,20 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 # which roles each kind of user is allowed to invite
 INVITE_ROLES_FOR = {
-    "admin": {"teacher", "mentor"},
+    "admin": {"admin", "teacher", "mentor"},
     "teacher": {"student"},
 }
 
 # these links can only be used once
-SINGLE_USE_ROLES = {"teacher", "mentor"}
+SINGLE_USE_ROLES = {"admin", "teacher", "mentor"}
 
 
 def invite_is_usable(invite: Invite | None) -> bool:
     if invite is None:
         return False
-    if invite.expires_at <= datetime.now(timezone.utc):
+    if invite.expires_at <= datetime.now(UTC):
         return False
-    if invite.max_uses is not None and invite.use_count >= invite.max_uses:
-        return False
-    return True
+    return not (invite.max_uses is not None and invite.use_count >= invite.max_uses)
 
 
 @router.post("", response_model=InviteOut)
@@ -74,7 +72,7 @@ def create_invite(data: InviteCreate, user: CurrentUser, db: DbSession):
         token=secrets.token_urlsafe(32),
         role=role,
         created_by_id=user.id,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=data.expires_in_days),
+        expires_at=datetime.now(UTC) + timedelta(days=data.expires_in_days),
         max_uses=max_uses,
     )
     db.add(invite)
@@ -140,7 +138,7 @@ def join(data: JoinIn, db: DbSession, background: BackgroundTasks):
             detail="The parent or guardian's email has to be different from your own.",
         )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     recent = (
         db.query(PendingSignup)
         .filter(

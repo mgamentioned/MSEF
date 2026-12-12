@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import msal
@@ -82,9 +82,9 @@ def send_email(to: str, subject: str, body: str) -> None:
 def format_when(moment: datetime, tz_name: str | None) -> str:
     """e.g. 'Wednesday, November 18 at 3:30 PM EST'."""
     try:
-        tz = ZoneInfo(tz_name) if tz_name else timezone.utc
-    except Exception:
-        tz = timezone.utc
+        tz = ZoneInfo(tz_name) if tz_name else UTC
+    except Exception:  # noqa: BLE001
+        tz = UTC
     local = moment.astimezone(tz)
     hour = local.hour % 12 or 12
     ampm = "AM" if local.hour < 12 else "PM"

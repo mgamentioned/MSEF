@@ -6,7 +6,6 @@ CONSENT_VERSION too, so records show which wording each parent saw.
 """
 
 import hashlib
-from datetime import datetime
 
 from app.config import settings
 
@@ -33,7 +32,7 @@ def consent_request_email(parent_email: str, student_email: str, token: str):
     return (
         parent_email,
         f"Please review: MSEF account request for {student_email}",
-        "Hello,\n\n"
+        ("Hello,\n\n"
         f"{student_email} was invited by a teacher to join the Massachusetts Science + "
         "Engineering Fair (MSEF) mentoring platform, and gave this address as their "
         "parent or guardian's email.\n\n"
@@ -50,7 +49,7 @@ def consent_request_email(parent_email: str, student_email: str, token: str):
         f"{link}\n\n"
         "If you don't recognize this request, you can ignore this email. No account "
         "will be created unless you approve.\n\n"
-        "- MSEF",
+        "- MSEF"),
     )
 
 
@@ -58,7 +57,7 @@ def consent_approved_emails(student_email: str, parent_email: str, parent_name: 
     student = (
         student_email,
         "Your MSEF account is ready",
-        "Hi,\n\n"
+        "Hi,\n\n"  # noqa: ISC004
         "Your parent or guardian approved your MSEF account, so you can log in now.\n\n"
         f"Go to {settings.app_url}, enter your email, and we'll send you a 6-digit code. "
         "After you log in, you'll set up your profile.\n\n"
@@ -67,10 +66,10 @@ def consent_approved_emails(student_email: str, parent_email: str, parent_name: 
     parent = (
         parent_email,
         f"You approved an MSEF account for {student_email}",
-        f"Thank you, {parent_name}.\n\n"
+        (f"Thank you, {parent_name}.\n\n"
         f"You gave permission for {student_email} to use the MSEF mentoring platform. "
         "If you have questions about your student's account, please contact the MSEF team.\n\n"
-        "- MSEF",
+        "- MSEF"),
     )
     return [student, parent]
 
@@ -79,9 +78,9 @@ def consent_declined_email(student_email: str):
     return (
         student_email,
         "About your MSEF account request",
-        "Hi,\n\n"
+        ("Hi,\n\n"
         "We weren't able to set up your MSEF account, because your parent or guardian "
         "didn't approve the request. If you think this was a mistake, please talk with "
         "them or with your teacher.\n\n"
-        "- MSEF",
+        "- MSEF"),
     )

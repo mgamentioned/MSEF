@@ -1,4 +1,6 @@
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API =
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.DEV ? "http://127.0.0.1:8000" : window.location.origin);
 
 async function request(path, { method = "GET", body, form, token } = {}) {
   const res = await fetch(API + path, {
@@ -29,6 +31,12 @@ export const verifyCode = (email, code) =>
   request("/auth/verify", { method: "POST", body: { email, code } });
 
 export const getMe = (token) => request("/auth/me", { token });
+
+// admin dashboard
+export const getAdminDashboard = (token) => request("/admin/dashboard", { token });
+export const listAdminUsers = (token) => request("/admin/users", { token });
+export const deleteAdminUser = (token, userId) =>
+  request(`/admin/users/${userId}`, { method: "DELETE", token });
 
 // invites
 export const listInvites = (token) => request("/invites", { token });
