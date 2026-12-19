@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "heroku-postbuild": "npm --prefix frontend ci && npm --prefix frontend run build"
+  },
   "dependencies": {
     "react-router-dom": "^7.18.5"
   }

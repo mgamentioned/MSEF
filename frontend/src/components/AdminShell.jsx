@@ -1,11 +1,19 @@
 import { NavLink } from "react-router-dom";
-import { CalendarDays, ChevronRight, LogOut, Send, UsersRound } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronRight,
+  ClipboardCheck,
+  LogOut,
+  Send,
+  UsersRound,
+} from "lucide-react";
 import logo from "../assets/logo.png";
 
 const NAV = [
   { to: "/admin", label: "Dashboard", icon: CalendarDays, end: true },
-  { to: "/admin/users", label: "Members", icon: UsersRound },
-  { to: "/invites", label: "Invite links", icon: Send },
+  { to: "/admin/consent", label: "Guardian consent", icon: ClipboardCheck },
+  { to: "/admin/members", label: "Members", icon: UsersRound },
+  { to: "/invite-links", label: "Invite links", icon: Send },
 ];
 
 export default function AdminShell({ me, title, onLogout, children }) {

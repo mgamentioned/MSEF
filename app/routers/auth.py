@@ -30,7 +30,11 @@ def hash_code(email: str, code: str) -> str:
 @router.post("/request-code")
 def request_code(data: RequestCodeIn, db: DbSession, background: BackgroundTasks):
     email = data.email.lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = (
+        db.query(User)
+        .filter(User.email == email, User.is_active.is_(True))
+        .first()
+    )
 
     # Same response whether or not the email exists, so nobody can
     # use this endpoint to find out who has an account.
@@ -80,10 +84,19 @@ def verify(data: VerifyIn, db: DbSession):
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid or expired code")
 
+    user = (
+        db.query(User)
+        .filter(User.email == email, User.is_active.is_(True))
+        .first()
+    )
+    if not user:
+        login.used = True
+        db.commit()
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+
     login.used = True
     db.commit()
 
-    user = db.query(User).filter(User.email == email).first()
     expire = now + timedelta(minutes=settings.access_token_expire_minutes)
     token = jwt.encode(
         {"sub": str(user.id), "role": user.role, "exp": expire},

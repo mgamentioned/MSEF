@@ -36,7 +36,7 @@ function MentorCard({ mentor }) {
           <span className="excerpt-label">GET TO KNOW ME</span>
           <p>{mentor.bio}</p>
         </div>
-        <Link to={`/mentors/${mentor.id}`} className="view-btn">
+        <Link to={`/find-mentors/${mentor.id}`} className="view-btn">
           View profile
           <ArrowRight size={18} />
         </Link>

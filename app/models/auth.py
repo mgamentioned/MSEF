@@ -17,6 +17,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     # admin, teacher, mentor or student
     role: Mapped[str] = mapped_column(String(20), default="student")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     invite_id: Mapped[int | None] = mapped_column(
         ForeignKey("invites.id", use_alter=True, name="fk_users_invite_id"),
         nullable=True,

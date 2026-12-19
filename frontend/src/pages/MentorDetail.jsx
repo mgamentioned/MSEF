@@ -99,7 +99,7 @@ export default function MentorDetail({ token }) {
   }
 
   const back = (
-    <Link to="/mentors" className="back-link">
+    <Link to="/find-mentors" className="back-link">
       <ArrowLeft size={18} />
       Back to mentor profiles
     </Link>

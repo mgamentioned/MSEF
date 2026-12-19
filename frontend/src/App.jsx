@@ -5,6 +5,7 @@ import AdminShell from "./components/AdminShell";
 import MentorShell from "./components/MentorShell";
 import StudentShell from "./components/StudentShell";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminConsentQueue from "./pages/AdminConsentQueue";
 import AdminUsers from "./pages/AdminUsers";
 import Availability from "./pages/Availability";
 import Invites from "./pages/Invites";
@@ -49,7 +50,7 @@ function Home({ me, profile, onLogout }) {
             <Link to="/profile" className="button-link">Edit my profile</Link>
           )}
           {canInvite && (
-            <Link to="/invites" className="button-link">Manage invite links</Link>
+            <Link to="/invite-links" className="button-link">Manage invite links</Link>
           )}
           <button className="secondary" onClick={onLogout}>Log out</button>
         </section>
@@ -153,6 +154,17 @@ export default function App() {
     );
   }
 
+  let adminConsentPage;
+  if (!token) adminConsentPage = <Navigate to="/" replace />;
+  else if (!ready) adminConsentPage = <Loading />;
+  else if (me.role !== "admin") adminConsentPage = <Navigate to="/" replace />;
+  else {
+    adminConsentPage = inAdminShell(
+      "Guardian consent",
+      <AdminConsentQueue token={token} onUnauthorized={logout} />
+    );
+  }
+
   let profilePage;
   if (!token) profilePage = <Navigate to="/" replace />;
   else if (!ready) profilePage = <Loading />;
@@ -196,17 +208,18 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/admin" element={adminPage} />
-        <Route path="/admin/users" element={adminUsersPage} />
+        <Route path="/admin/consent" element={adminConsentPage} />
+        <Route path="/admin/members" element={adminUsersPage} />
         <Route path="/join" element={<Join />} />
         <Route
-          path="/invites"
+          path="/invite-links"
           element={token ? <Invites token={token} me={me} /> : <Navigate to="/" />}
         />
         <Route path="/profile" element={profilePage} />
         <Route path="/availability" element={availabilityPage} />
         <Route path="/requests" element={requestsPage} />
-        <Route path="/mentors" element={studentOnly(<MentorsSelect token={token} />)} />
-        <Route path="/mentors/:id" element={studentOnly(<MentorDetail token={token} />)} />
+        <Route path="/find-mentors" element={studentOnly(<MentorsSelect token={token} />)} />
+        <Route path="/find-mentors/:id" element={studentOnly(<MentorDetail token={token} />)} />
         <Route path="*" element={home} />
         <Route path="/consent" element={<Consent />} />
       </Routes>

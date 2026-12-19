@@ -124,7 +124,7 @@ export default function StudentMeetings({ token }) {
                 request a time.
               </p>
             </div>
-            <Link to="/mentors" className="button-link inline-button">
+            <Link to="/find-mentors" className="button-link inline-button">
               Explore mentors
             </Link>
           </div>
@@ -213,13 +213,20 @@ export default function StudentMeetings({ token }) {
                   <div className="meeting-info">
                     <strong>
                       Your meeting with {r.mentor.first_name} on {fmtDay(r.scheduled_start)} was
-                      cancelled {r.cancelled_by === "student" ? "by you" : `by ${r.mentor.first_name}`}
+                      cancelled{" "}
+                      {r.cancelled_by === "student"
+                        ? "by you"
+                        : r.cancelled_by === "admin"
+                          ? "by an administrator"
+                          : `by ${r.mentor.first_name}`}
                     </strong>
                     {r.cancel_reason && <p className="quote">“{r.cancel_reason}”</p>}
                   </div>
-                  <Link to={`/mentors/${r.mentor.id}`} className="button-link inline-button">
-                    Find a new time
-                  </Link>
+                  {r.mentor.profession !== "Account removed" && (
+                    <Link to={`/find-mentors/${r.mentor.id}`} className="button-link inline-button">
+                      Find a new time
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}
@@ -237,9 +244,11 @@ export default function StudentMeetings({ token }) {
                     <strong>{r.mentor.first_name} couldn’t meet at the times you suggested</strong>
                     <p className="hint">That’s no reflection on your project. You can try other times.</p>
                   </div>
-                  <Link to={`/mentors/${r.mentor.id}`} className="button-link inline-button">
-                    Try other times
-                  </Link>
+                  {r.mentor.profession !== "Account removed" && (
+                    <Link to={`/find-mentors/${r.mentor.id}`} className="button-link inline-button">
+                      Try other times
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}

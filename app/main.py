@@ -1,9 +1,12 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.staticfiles import StaticFiles
 
 from app.config import settings
 from app.reminders import send_due_reminders
@@ -20,6 +23,48 @@ from app.routers import (
 )
 
 log = logging.getLogger("msef.reminders")
+
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+FRONTEND_ROUTES = {
+    "",
+    "admin",
+    "admin/consent",
+    "admin/members",
+    "availability",
+    "consent",
+    "find-mentors",
+    "invite-links",
+    "join",
+    "profile",
+    "requests",
+}
+API_PREFIXES = {
+    "admin",
+    "auth",
+    "availability",
+    "invites",
+    "meeting-requests",
+    "mentor-profile",
+    "mentors",
+    "ping",
+    "profile",
+    "signups",
+}
+
+
+class FrontendStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope: dict):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            route = path.replace("\\", "/").strip("/")
+            if exc.status_code != 404 or Path(route).suffix:
+                raise
+            if route not in FRONTEND_ROUTES and not route.startswith("find-mentors/"):
+                first_segment = route.split("/", 1)[0]
+                if first_segment in API_PREFIXES or first_segment == "assets":
+                    raise
+            return await super().get_response("index.html", scope)
 
 
 async def reminder_loop():
@@ -67,3 +112,11 @@ app.include_router(signups.router)
 @app.get("/ping")
 def ping():
     return {"message": "pong"}
+
+
+if (FRONTEND_DIST / "index.html").is_file():
+    app.mount(
+        "/",
+        FrontendStaticFiles(directory=str(FRONTEND_DIST), html=True),
+        name="frontend",
+    )

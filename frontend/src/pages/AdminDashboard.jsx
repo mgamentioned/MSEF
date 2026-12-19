@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Clock3, Inbox, RefreshCw, Search, UsersRound } from "lucide-react";
-import { getAdminDashboard } from "../api";
+import { getAdminDashboard, getAdminMeetingHistory } from "../api";
 import { fmtDay, fmtRange, fmtShortDay, tzAbbr } from "../lib/time";
 
 function StatCard({ icon: Icon, label, value, detail, tone }) {
@@ -22,6 +22,9 @@ function EmptyState({ children }) {
 
 export default function AdminDashboard({ token, onUnauthorized }) {
   const [dashboard, setDashboard] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -41,6 +44,25 @@ export default function AdminDashboard({ token, onUnauthorized }) {
       active = false;
     };
   }, [token, refreshKey, onUnauthorized]);
+
+  useEffect(() => {
+    let active = true;
+    getAdminMeetingHistory(token, 50, historyOffset)
+      .then((data) => {
+        if (active) {
+          setHistory(data);
+          setHistoryError("");
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.status === 401) onUnauthorized();
+        setHistoryError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, historyOffset, onUnauthorized]);
 
   const upcoming = dashboard?.upcoming_meetings ?? [];
   const pending = dashboard?.pending_requests ?? [];
@@ -99,6 +121,13 @@ export default function AdminDashboard({ token, onUnauthorized }) {
               detail="No future confirmed meeting"
               tone="blue"
             />
+            <StatCard
+              icon={Inbox}
+              label="Guardian consent"
+              value={dashboard.pending_consent_count}
+              detail="Awaiting guardian response"
+              tone="amber"
+            />
           </section>
 
           <section className="admin-section">
@@ -136,6 +165,88 @@ export default function AdminDashboard({ token, onUnauthorized }) {
                   </article>
                 ))}
               </div>
+            )}
+          </section>
+
+          <section className="admin-section">
+            <div className="admin-section-heading">
+              <div>
+                <h2>Meeting history</h2>
+                <p className="hint">
+                  Past and current meeting requests, including records for removed accounts.
+                </p>
+              </div>
+              <span className="admin-count">{history?.total ?? "…"}</span>
+            </div>
+            {historyError && <p className="error" role="alert">{historyError}</p>}
+            {!history && !historyError && <p className="hint">Loading meeting history…</p>}
+            {history && history.items.length === 0 && (
+              <EmptyState>No meeting history yet.</EmptyState>
+            )}
+            {history && history.items.length > 0 && (
+              <>
+                <div className="admin-table-wrap">
+                  <table className="admin-table admin-history-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Student</th>
+                        <th scope="col">Mentor</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.items.map((meeting) => (
+                        <tr key={meeting.id}>
+                          <td>{new Date(meeting.date).toLocaleString(undefined, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}</td>
+                          <td>{meeting.student.name}</td>
+                          <td>{meeting.mentor.name}</td>
+                          <td>
+                            <span
+                              className={`status-pill ${
+                                meeting.status === "pending"
+                                  ? "pending"
+                                  : meeting.status === "accepted"
+                                    ? "ok"
+                                    : "no"
+                              }`}
+                            >
+                              {meeting.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="admin-history-pagination">
+                  <span className="hint">
+                    Showing {historyOffset + 1}–
+                    {Math.min(historyOffset + history.items.length, history.total)} of {history.total}
+                  </span>
+                  <div className="actions-row">
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={historyOffset === 0}
+                      onClick={() => setHistoryOffset((offset) => Math.max(0, offset - 50))}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={historyOffset + history.items.length >= history.total}
+                      onClick={() => setHistoryOffset((offset) => offset + 50)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </section>
 

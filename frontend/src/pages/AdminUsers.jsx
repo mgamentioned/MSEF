@@ -57,13 +57,17 @@ export default function AdminUsers({ token, onUnauthorized }) {
         <section className="admin-confirm-screen" aria-labelledby="remove-member-title">
           <div className="admin-confirm-icon"><Trash2 size={22} /></div>
           <p className="mono admin-eyebrow">REMOVE MEMBER</p>
-          <h1 id="remove-member-title">Are you sure you want to delete {memberToDelete.name}?</h1>
+          <h1 id="remove-member-title">Are you sure you want to remove {memberToDelete.name}?</h1>
           <p className="lead">
-            This permanently removes their {memberToDelete.role} account and profile,
-            along with their meeting requests, scheduled meetings, and reschedule
-            requests. Other participants will no longer see those meeting records.
+            This deactivates their {memberToDelete.role} account, removes their profile
+            details, and prevents further logins. Pending requests and future meetings
+            are canceled. All meeting and reschedule records stay in the system for
+            administrators; other participants will see them as a former{" "}
+            {memberToDelete.role}.
           </p>
-          <p className="admin-confirm-warning">This action cannot be undone.</p>
+          <p className="admin-confirm-warning">
+            The account will no longer be accessible. Meeting history will be retained.
+          </p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="admin-confirm-actions">
             <button
@@ -83,7 +87,7 @@ export default function AdminUsers({ token, onUnauthorized }) {
               onClick={confirmDelete}
               disabled={deleting}
             >
-              {deleting ? "Deleting…" : "Yes, permanently delete"}
+              {deleting ? "Removing…" : "Yes, remove account"}
             </button>
           </div>
         </section>
@@ -108,7 +112,7 @@ export default function AdminUsers({ token, onUnauthorized }) {
         <div className="admin-section-heading">
           <div>
             <h2>Students and mentors</h2>
-            <p className="hint">Deleting an account also deletes its related meeting records.</p>
+            <p className="hint">Removing an account preserves its meeting history for administrators.</p>
           </div>
           <span className="admin-count">{members?.length ?? 0}</span>
         </div>

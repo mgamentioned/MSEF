@@ -160,6 +160,12 @@ def build_out(
         .filter(MentorProfile.user_id.in_(mentor_ids))
         .all()
     }
+    users = {
+        member.id: member
+        for member in db.query(User)
+        .filter(User.id.in_(student_ids | mentor_ids))
+        .all()
+    }
     photos = dict(
         db.query(MentorPhoto.user_id, MentorPhoto.key)
         .filter(MentorPhoto.user_id.in_(mentor_ids))
@@ -236,26 +242,26 @@ def build_out(
                 reschedule=reschedule,
                 mentor=MentorBrief(
                     id=r.mentor_id,
-                    first_name=mp.first_name,
-                    last_name=mp.last_name,
-                    profession=mp.profession,
+                    first_name=mp.first_name if mp else "Former",
+                    last_name=mp.last_name if mp else "mentor",
+                    profession=mp.profession if mp else "Account removed",
                     photo_url=f"/mentor-profile/photo/{photo_key}"
                     if photo_key
                     else None,
                 )
-                if mp
+                if mp or not users[r.mentor_id].is_active
                 else None,
                 student=StudentBrief(
                     id=r.student_id,
-                    first_name=sp.first_name,
-                    last_name=sp.last_name,
-                    school=sp.school,
-                    grade=sp.grade,
-                    project_title=sp.project_title,
-                    project_stage=sp.project_stage,
-                    support_needs=sp.support_needs,
+                    first_name=sp.first_name if sp else "Former",
+                    last_name=sp.last_name if sp else "student",
+                    school=sp.school if sp else "Account removed",
+                    grade=sp.grade if sp else 0,
+                    project_title=sp.project_title if sp else "Account removed",
+                    project_stage=sp.project_stage if sp else "",
+                    support_needs=sp.support_needs if sp else [],
                 )
-                if sp
+                if sp or not users[r.student_id].is_active
                 else None,
             )
         )
@@ -479,7 +485,7 @@ def decline_request(
         f"{mentor_first} isn't able to meet at any of the times you suggested. "
         "That's no reflection on your project.\n\n"
         "You can try a different time, or explore other mentors here:\n"
-        f"{settings.app_url}/mentors\n\n"
+        f"{settings.app_url}/find-mentors\n\n"
         "- MSEF",
     )
     return build_out(db, [request], user)[0]

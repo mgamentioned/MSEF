@@ -34,6 +34,10 @@ export const getMe = (token) => request("/auth/me", { token });
 
 // admin dashboard
 export const getAdminDashboard = (token) => request("/admin/dashboard", { token });
+export const getAdminConsentQueue = (token) =>
+  request("/admin/consent-queue", { token });
+export const getAdminMeetingHistory = (token, limit, offset) =>
+  request(`/admin/meeting-history?limit=${limit}&offset=${offset}`, { token });
 export const listAdminUsers = (token) => request("/admin/users", { token });
 export const deleteAdminUser = (token, userId) =>
   request(`/admin/users/${userId}`, { method: "DELETE", token });

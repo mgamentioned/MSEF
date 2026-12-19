@@ -14,3 +14,16 @@ Back end: FastAPI + PostgreSQL. Front end: React (Vite) in `frontend/`.
 ## Front end
 1. `cd frontend`, `npm install`, `npm run dev`
 2. Open http://localhost:5173
+
+## Deploy the front end and API together on Heroku
+The Node.js buildpack builds `frontend/dist`, and FastAPI serves the built app and
+its client-side routes from the same origin as the API.
+
+1. In Heroku **Settings → Buildpacks**, add **heroku/nodejs** before **heroku/python**.
+   For an existing Python app, you can add Node.js first with
+   `heroku buildpacks:add heroku/nodejs --index 1 -a YOUR_APP_NAME`.
+2. Deploy the repository root. The root `heroku-postbuild` script installs the
+   frontend dependencies and runs its Vite production build automatically.
+3. Keep the existing web Procfile command on Uvicorn. Set `APP_URL` to the public
+   site URL and configure the required database, secret-key, and email config vars.
+   `VITE_API_URL` is not needed when the frontend and API share this origin.

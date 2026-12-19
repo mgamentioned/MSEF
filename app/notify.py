@@ -87,7 +87,7 @@ def cancelled_email(p: Parties, start: datetime, by_role: str, reason: str | Non
         + _quoted(f"Message from {p.mentor_first}", reason)
         + "That's no reflection on your project. You can pick another time with "
         f"{p.mentor_first}, or explore other mentors:\n"
-        f"{settings.app_url}/mentors/{p.mentor_id}\n\n- MSEF",
+        f"{settings.app_url}/find-mentors/{p.mentor_id}\n\n- MSEF",
     )
 
 

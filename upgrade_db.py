@@ -12,6 +12,7 @@ import app.models  # noqa
 from app.database import engine
 
 STATEMENTS = [
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS cancelled_by VARCHAR(10)",
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(300)",
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP WITH TIME ZONE",

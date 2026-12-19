@@ -133,7 +133,12 @@ export default function Meetings({ token }) {
                     {r.student.first_name} {r.student.last_name} · {fmtDay(r.scheduled_start)}
                   </strong>
                   <span className="hint">
-                    Cancelled {r.cancelled_by === "mentor" ? "by you" : "by the student"}
+                    Cancelled{" "}
+                    {r.cancelled_by === "mentor"
+                      ? "by you"
+                      : r.cancelled_by === "admin"
+                        ? "by an administrator"
+                        : "by the student"}
                   </span>
                   {r.cancel_reason && <p className="quote">“{r.cancel_reason}”</p>}
                 </div>

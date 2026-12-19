@@ -1,18 +1,20 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import CurrentUser
 from app.models import (
+    LoginCode,
     MeetingRequest,
     MeetingReschedule,
     MentorPhoto,
     MentorProfile,
     MentorSchedule,
+    PendingSignup,
     StudentProfile,
     User,
 )
@@ -39,6 +41,12 @@ def as_utc(moment: datetime) -> datetime:
         if moment.tzinfo is None
         else moment.astimezone(UTC)
     )
+
+
+def consent_status(signup: PendingSignup, now: datetime) -> str:
+    if signup.status == "pending" and as_utc(signup.expires_at) <= now:
+        return "expired"
+    return signup.status
 
 
 @router.get("/dashboard")
@@ -77,6 +85,9 @@ def dashboard(user: CurrentUser, db: DbSession):
         .order_by(MeetingRequest.created_at.asc())
         .all()
     )
+    pending_consents = db.query(PendingSignup).filter(
+        PendingSignup.status == "pending"
+    ).all()
 
     upcoming_student_ids = {request.student_id for request in upcoming}
     pending_by_student: dict[int, int] = {}
@@ -89,24 +100,40 @@ def dashboard(user: CurrentUser, db: DbSession):
         student, profile = students[student_id]
         return {
             "id": student.id,
-            "name": full_name(profile, student.email),
-            "email": student.email,
-            "school": profile.school if profile else None,
-            "grade": profile.grade if profile else None,
-            "project_title": profile.project_title if profile else None,
+            "name": (
+                full_name(profile, student.email)
+                if student.is_active
+                else "Former student"
+            ),
+            "email": student.email if student.is_active else None,
+            "school": profile.school if profile and student.is_active else None,
+            "grade": profile.grade if profile and student.is_active else None,
+            "project_title": (
+                profile.project_title if profile and student.is_active else None
+            ),
         }
 
     def mentor_data(mentor_id: int) -> dict:
         mentor, profile = mentors[mentor_id]
         return {
             "id": mentor.id,
-            "name": full_name(profile, mentor.email),
-            "email": mentor.email,
-            "profession": profile.profession if profile else None,
+            "name": (
+                full_name(profile, mentor.email)
+                if mentor.is_active
+                else "Former mentor"
+            ),
+            "email": mentor.email if mentor.is_active else None,
+            "profession": (
+                profile.profession if profile and mentor.is_active else None
+            ),
         }
 
     return {
         "generated_at": now,
+        "pending_consent_count": sum(
+            consent_status(signup, now) == "pending"
+            for signup in pending_consents
+        ),
         "upcoming_meetings": [
             {
                 "id": request.id,
@@ -132,8 +159,104 @@ def dashboard(user: CurrentUser, db: DbSession):
                 "pending_request_count": pending_by_student.get(student.id, 0),
             }
             for student, _ in student_rows
-            if student.id not in upcoming_student_ids
+            if student.is_active and student.id not in upcoming_student_ids
         ],
+    }
+
+
+@router.get("/consent-queue")
+def consent_queue(user: CurrentUser, db: DbSession):
+    require_admin(user)
+    now = datetime.now(UTC)
+    signups = (
+        db.query(PendingSignup)
+        .filter(PendingSignup.status == "pending")
+        .order_by(PendingSignup.created_at.asc())
+        .all()
+    )
+    return [
+        {
+            "id": signup.id,
+            "student_email": signup.student_email,
+            "parent_email": signup.parent_email,
+            "created_at": as_utc(signup.created_at),
+            "expires_at": as_utc(signup.expires_at),
+            "status": consent_status(signup, now),
+        }
+        for signup in signups
+    ]
+
+
+@router.get("/meeting-history")
+def meeting_history(
+    user: CurrentUser,
+    db: DbSession,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    require_admin(user)
+    query = db.query(MeetingRequest)
+    total = query.count()
+    requests = (
+        query.order_by(
+            MeetingRequest.scheduled_start.desc().nullslast(),
+            MeetingRequest.created_at.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    if not requests:
+        return {"items": [], "total": total, "limit": limit, "offset": offset}
+
+    user_ids = {
+        participant_id
+        for request in requests
+        for participant_id in (request.student_id, request.mentor_id)
+    }
+    users = {
+        member.id: member
+        for member in db.query(User).filter(User.id.in_(user_ids)).all()
+    }
+    students = {
+        profile.user_id: profile
+        for profile in db.query(StudentProfile)
+        .filter(StudentProfile.user_id.in_(user_ids))
+        .all()
+    }
+    mentors = {
+        profile.user_id: profile
+        for profile in db.query(MentorProfile)
+        .filter(MentorProfile.user_id.in_(user_ids))
+        .all()
+    }
+
+    def participant(user_id: int, role: str) -> dict:
+        member = users[user_id]
+        profile = (students if role == "student" else mentors).get(user_id)
+        return {
+            "name": (
+                f"Former {role}"
+                if not member.is_active
+                else full_name(profile, member.email)
+            ),
+            "email": member.email if member.is_active else None,
+        }
+
+    return {
+        "items": [
+            {
+                "id": request.id,
+                "status": request.status,
+                "date": as_utc(request.scheduled_start or request.created_at),
+                "student": participant(request.student_id, "student"),
+                "mentor": participant(request.mentor_id, "mentor"),
+            }
+            for request in requests
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
     }
 
 
@@ -142,7 +265,7 @@ def list_users(user: CurrentUser, db: DbSession):
     require_admin(user)
     users = (
         db.query(User)
-        .filter(User.role.in_(("student", "mentor")))
+        .filter(User.role.in_(("student", "mentor")), User.is_active.is_(True))
         .order_by(User.role.asc(), User.created_at.desc())
         .all()
     )
@@ -193,20 +316,42 @@ def delete_user(user_id: int, user: CurrentUser, db: DbSession):
         raise HTTPException(
             status_code=400, detail="Only student and mentor accounts can be deleted"
         )
+    if not member.is_active:
+        raise HTTPException(status_code=404, detail="User not found")
 
-    request_filter = or_(
-        MeetingRequest.student_id == member.id,
-        MeetingRequest.mentor_id == member.id,
+    original_email = member.email
+    member.email = f"removed-{member.id}@deleted.invalid"
+    member.is_active = False
+    now = datetime.now(UTC)
+    related_requests = (
+        db.query(MeetingRequest)
+        .filter(
+            or_(
+                MeetingRequest.student_id == member.id,
+                MeetingRequest.mentor_id == member.id,
+            )
+        )
+        .all()
     )
-    request_ids = [
-        request_id
-        for (request_id,) in db.query(MeetingRequest.id).filter(request_filter).all()
-    ]
-    if request_ids:
+    for request in related_requests:
+        scheduled_start = as_utc(request.scheduled_start) if request.scheduled_start else None
+        if request.status == "pending" or (
+            request.status == "accepted" and scheduled_start and scheduled_start >= now
+        ):
+            request.status = "cancelled"
+            request.cancelled_by = "admin"
+            request.cancel_reason = "Account deactivated by an administrator."
+            request.cancelled_at = now
         db.query(MeetingReschedule).filter(
-            MeetingReschedule.request_id.in_(request_ids)
-        ).delete(synchronize_session=False)
-    db.query(MeetingRequest).filter(request_filter).delete(synchronize_session=False)
+            MeetingReschedule.request_id == request.id,
+            MeetingReschedule.status == "pending",
+        ).update(
+            {"status": "withdrawn", "responded_at": now},
+            synchronize_session=False,
+        )
+    db.query(LoginCode).filter(LoginCode.email == original_email).delete(
+        synchronize_session=False
+    )
     db.query(StudentProfile).filter(StudentProfile.user_id == member.id).delete(
         synchronize_session=False
     )
@@ -219,6 +364,5 @@ def delete_user(user_id: int, user: CurrentUser, db: DbSession):
     db.query(MentorSchedule).filter(MentorSchedule.user_id == member.id).delete(
         synchronize_session=False
     )
-    db.delete(member)
     db.commit()
-    return {"deleted_user_id": user_id}
+    return {"deactivated_user_id": user_id, "meeting_history_preserved": True}
