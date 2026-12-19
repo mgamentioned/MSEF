@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     graph_tenant_id: str = ""
     graph_client_id: str = ""
     graph_cert_path: str = ""  # PEM file containing the private key
+    graph_cert_private_key_b64: str = ""  # base64-encoded PEM for hosted environments
     graph_cert_thumbprint: str = ""  # SHA-1 thumbprint, hex, no colons
     graph_sender: str = ""  # mailbox UPN, e.g. no-reply@yourdomain.org
 

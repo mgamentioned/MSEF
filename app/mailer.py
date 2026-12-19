@@ -1,3 +1,5 @@
+import base64
+import binascii
 import logging
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -13,16 +15,32 @@ GRAPH_SCOPE = ["https://graph.microsoft.com/.default"]
 _msal_app = None
 
 
+def _load_private_key() -> str:
+    encoded_key = settings.graph_cert_private_key_b64.strip()
+    if encoded_key:
+        try:
+            return base64.b64decode(encoded_key, validate=True).decode("utf-8")
+        except (binascii.Error, UnicodeDecodeError) as exc:
+            raise ValueError(
+                "GRAPH_CERT_PRIVATE_KEY_B64 must be valid base64-encoded UTF-8 PEM data"
+            ) from exc
+
+    if not settings.graph_cert_path:
+        raise RuntimeError(
+            "Set GRAPH_CERT_PRIVATE_KEY_B64 or GRAPH_CERT_PATH to configure Graph email"
+        )
+    with open(settings.graph_cert_path, encoding="utf-8") as key_file:
+        return key_file.read()
+
+
 def _get_msal_app() -> msal.ConfidentialClientApplication:
     global _msal_app
     if _msal_app is None:
-        with open(settings.graph_cert_path) as f:
-            private_key = f.read()
         _msal_app = msal.ConfidentialClientApplication(
             settings.graph_client_id,
             authority=f"https://login.microsoftonline.com/{settings.graph_tenant_id}",
             client_credential={
-                "private_key": private_key,
+                "private_key": _load_private_key(),
                 "thumbprint": settings.graph_cert_thumbprint,
             },
         )

@@ -27,3 +27,16 @@ its client-side routes from the same origin as the API.
 3. Keep the existing web Procfile command on Uvicorn. Set `APP_URL` to the public
    site URL and configure the required database, secret-key, and email config vars.
    `VITE_API_URL` is not needed when the frontend and API share this origin.
+
+For Microsoft Graph email, configure `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`,
+`GRAPH_CERT_THUMBPRINT`, and `GRAPH_SENDER` as Heroku config vars. The app can
+read the PEM private key from `GRAPH_CERT_PRIVATE_KEY_B64`; from the repository
+root in PowerShell, copy a base64-encoded value to the clipboard with:
+
+```powershell
+Set-Clipboard -Value ([Convert]::ToBase64String([IO.File]::ReadAllBytes("secrets\key.pem")))
+```
+
+Paste that value into Heroku as `GRAPH_CERT_PRIVATE_KEY_B64`. The encoded value
+is still a secret: do not commit it or share it. For local development,
+`GRAPH_CERT_PATH` can continue to point to the PEM file.
