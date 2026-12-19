@@ -31,16 +31,16 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 # which roles each kind of user is allowed to invite
 INVITE_ROLES_FOR = {
-    "admin": {"admin", "teacher", "mentor"},
+    "admin": {"teacher", "mentor"},
     "teacher": {"student"},
 }
 
 # these links can only be used once
-SINGLE_USE_ROLES = {"admin", "teacher", "mentor"}
+SINGLE_USE_ROLES = {"teacher", "mentor"}
 
 
 def invite_is_usable(invite: Invite | None) -> bool:
-    if invite is None:
+    if invite is None or invite.role == "admin":
         return False
     if invite.expires_at <= datetime.now(UTC):
         return False
@@ -86,7 +86,7 @@ def my_invites(user: CurrentUser, db: DbSession):
     """The invites the logged-in user created, newest first."""
     return (
         db.query(Invite)
-        .filter(Invite.created_by_id == user.id)
+        .filter(Invite.created_by_id == user.id, Invite.role != "admin")
         .order_by(Invite.created_at.desc())
         .all()
     )

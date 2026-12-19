@@ -551,6 +551,8 @@ a.button-link.secondary-link { background: #fff; border: 1px solid var(--line); 
   border-radius: 12px; background: #fff0eb; color: #a6311d;
 }
 .admin-confirm-warning { margin: 0; color: #a6311d; font-size: 14px; font-weight: 500; }
+.admin-confirm-email { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.admin-confirm-email input { width: 100%; }
 .admin-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .danger-button { background: #a6311d; color: #fff; }
 .danger-button:hover { background: #852512; }

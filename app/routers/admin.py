@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import CurrentUser
 from app.models import (
+    Invite,
     LoginCode,
     MeetingRequest,
     MeetingReschedule,
@@ -265,8 +266,11 @@ def list_users(user: CurrentUser, db: DbSession):
     require_admin(user)
     users = (
         db.query(User)
-        .filter(User.role.in_(("student", "mentor")), User.is_active.is_(True))
-        .order_by(User.role.asc(), User.created_at.desc())
+        .filter(
+            User.role.in_(("admin", "student", "mentor")),
+            or_(User.is_active.is_(True), User.role == "admin"),
+        )
+        .order_by(User.role.asc(), User.is_active.desc(), User.created_at.desc())
         .all()
     )
     user_ids = [member.id for member in users]
@@ -288,9 +292,15 @@ def list_users(user: CurrentUser, db: DbSession):
             "id": member.id,
             "email": member.email,
             "role": member.role,
-            "name": full_name(
-                students.get(member.id) or mentors.get(member.id), member.email
+            "is_active": member.is_active,
+            "name": (
+                member.email
+                if member.role == "admin"
+                else full_name(
+                    students.get(member.id) or mentors.get(member.id), member.email
+                )
             ),
+            "is_self": member.id == user.id,
             "school": students[member.id].school if member.id in students else None,
             "grade": students[member.id].grade if member.id in students else None,
             "project_title": (
@@ -312,57 +322,89 @@ def delete_user(user_id: int, user: CurrentUser, db: DbSession):
     member = db.get(User, user_id)
     if member is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if member.role not in {"student", "mentor"}:
+    if not member.is_active:
+        raise HTTPException(status_code=404, detail="User not found")
+    if member.role == "admin":
+        if member.id == user.id:
+            raise HTTPException(
+                status_code=409,
+                detail="You can't revoke your own admin access. Ask another admin to do it.",
+            )
+        active_admins = (
+            db.query(User)
+            .filter(User.role == "admin", User.is_active.is_(True))
+            .with_for_update()
+            .all()
+        )
+        if len(active_admins) <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="The last active admin can't be deactivated.",
+            )
+    elif member.role not in {"student", "mentor"}:
         raise HTTPException(
             status_code=400, detail="Only student and mentor accounts can be deleted"
         )
-    if not member.is_active:
-        raise HTTPException(status_code=404, detail="User not found")
 
     original_email = member.email
-    member.email = f"removed-{member.id}@deleted.invalid"
+    if member.role != "admin":
+        member.email = f"removed-{member.id}@deleted.invalid"
     member.is_active = False
     now = datetime.now(UTC)
-    related_requests = (
-        db.query(MeetingRequest)
-        .filter(
-            or_(
-                MeetingRequest.student_id == member.id,
-                MeetingRequest.mentor_id == member.id,
+    if member.role in {"student", "mentor"}:
+        related_requests = (
+            db.query(MeetingRequest)
+            .filter(
+                or_(
+                    MeetingRequest.student_id == member.id,
+                    MeetingRequest.mentor_id == member.id,
+                )
             )
+            .all()
         )
-        .all()
-    )
-    for request in related_requests:
-        scheduled_start = as_utc(request.scheduled_start) if request.scheduled_start else None
-        if request.status == "pending" or (
-            request.status == "accepted" and scheduled_start and scheduled_start >= now
-        ):
-            request.status = "cancelled"
-            request.cancelled_by = "admin"
-            request.cancel_reason = "Account deactivated by an administrator."
-            request.cancelled_at = now
-        db.query(MeetingReschedule).filter(
-            MeetingReschedule.request_id == request.id,
-            MeetingReschedule.status == "pending",
-        ).update(
-            {"status": "withdrawn", "responded_at": now},
-            synchronize_session=False,
-        )
+        for request in related_requests:
+            scheduled_start = (
+                as_utc(request.scheduled_start) if request.scheduled_start else None
+            )
+            if request.status == "pending" or (
+                request.status == "accepted"
+                and scheduled_start
+                and scheduled_start >= now
+            ):
+                request.status = "cancelled"
+                request.cancelled_by = "admin"
+                request.cancel_reason = "Account deactivated by an administrator."
+                request.cancelled_at = now
+            db.query(MeetingReschedule).filter(
+                MeetingReschedule.request_id == request.id,
+                MeetingReschedule.status == "pending",
+            ).update(
+                {"status": "withdrawn", "responded_at": now},
+                synchronize_session=False,
+            )
     db.query(LoginCode).filter(LoginCode.email == original_email).delete(
         synchronize_session=False
     )
-    db.query(StudentProfile).filter(StudentProfile.user_id == member.id).delete(
-        synchronize_session=False
-    )
-    db.query(MentorProfile).filter(MentorProfile.user_id == member.id).delete(
-        synchronize_session=False
-    )
-    db.query(MentorPhoto).filter(MentorPhoto.user_id == member.id).delete(
-        synchronize_session=False
-    )
-    db.query(MentorSchedule).filter(MentorSchedule.user_id == member.id).delete(
-        synchronize_session=False
-    )
+    if member.role == "admin":
+        db.query(Invite).filter(
+            Invite.created_by_id == member.id,
+            or_(Invite.max_uses.is_(None), Invite.use_count < Invite.max_uses),
+        ).update(
+            {Invite.max_uses: Invite.use_count},
+            synchronize_session=False,
+        )
+    else:
+        db.query(StudentProfile).filter(StudentProfile.user_id == member.id).delete(
+            synchronize_session=False
+        )
+        db.query(MentorProfile).filter(MentorProfile.user_id == member.id).delete(
+            synchronize_session=False
+        )
+        db.query(MentorPhoto).filter(MentorPhoto.user_id == member.id).delete(
+            synchronize_session=False
+        )
+        db.query(MentorSchedule).filter(MentorSchedule.user_id == member.id).delete(
+            synchronize_session=False
+        )
     db.commit()
     return {"deactivated_user_id": user_id, "meeting_history_preserved": True}
