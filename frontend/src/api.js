@@ -44,6 +44,8 @@ export const deleteAdminUser = (token, userId) =>
 
 // invites
 export const listInvites = (token) => request("/invites", { token });
+export const listMyJoinedStudents = (token) =>
+  request("/invites/students", { token });
 
 export const createInvite = (token, body) =>
   request("/invites", { method: "POST", body, token });

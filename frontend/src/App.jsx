@@ -19,6 +19,7 @@ import ProfileForm from "./pages/ProfileForm";
 import Requests from "./pages/Requests";
 import StudentMeetings from "./pages/StudentMeetings";
 import Consent from "./pages/Consent";
+import TeacherStudents from "./pages/TeacherStudents";
 
 // roles that must fill in a profile, and how to load each one
 const PROFILE_LOADERS = { student: getProfile, mentor: getMentorProfile };
@@ -51,6 +52,9 @@ function Home({ me, profile, onLogout }) {
           )}
           {canInvite && (
             <Link to="/invite-links" className="button-link">Manage invite links</Link>
+          )}
+          {me.role === "teacher" && (
+            <Link to="/teacher/students" className="button-link">View joined students</Link>
           )}
           <button className="secondary" onClick={onLogout}>Log out</button>
         </section>
@@ -165,6 +169,16 @@ export default function App() {
     );
   }
 
+  let teacherStudentsPage;
+  if (!token) teacherStudentsPage = <Navigate to="/" replace />;
+  else if (!ready) teacherStudentsPage = <Loading />;
+  else if (me.role !== "teacher") teacherStudentsPage = <Navigate to="/" replace />;
+  else {
+    teacherStudentsPage = (
+      <TeacherStudents token={token} onUnauthorized={logout} />
+    );
+  }
+
   let profilePage;
   if (!token) profilePage = <Navigate to="/" replace />;
   else if (!ready) profilePage = <Loading />;
@@ -211,6 +225,7 @@ export default function App() {
         <Route path="/admin/consent" element={adminConsentPage} />
         <Route path="/admin/members" element={adminUsersPage} />
         <Route path="/join" element={<Join />} />
+        <Route path="/teacher/students" element={teacherStudentsPage} />
         <Route
           path="/invite-links"
           element={token ? <Invites token={token} me={me} /> : <Navigate to="/" />}

@@ -92,6 +92,34 @@ def my_invites(user: CurrentUser, db: DbSession):
     )
 
 
+@router.get("/students")
+def my_joined_students(user: CurrentUser, db: DbSession):
+    if user.role != "teacher":
+        raise HTTPException(
+            status_code=403, detail="Only teachers can view their joined students"
+        )
+    students = (
+        db.query(User)
+        .join(Invite, User.invite_id == Invite.id)
+        .filter(
+            Invite.created_by_id == user.id,
+            Invite.role == "student",
+            User.role == "student",
+            User.is_active.is_(True),
+        )
+        .order_by(User.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": student.id,
+            "email": student.email,
+            "joined_at": student.created_at,
+        }
+        for student in students
+    ]
+
+
 @router.get("/check/{token}", response_model=InviteInfo)
 def check_invite(token: str, db: DbSession):
     """Lets the /join page confirm a link is valid before showing the form."""

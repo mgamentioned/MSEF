@@ -37,6 +37,7 @@ FRONTEND_ROUTES = {
     "join",
     "profile",
     "requests",
+    "teacher/students",
 }
 API_PREFIXES = {
     "admin",
