@@ -32,24 +32,26 @@ def consent_request_email(parent_email: str, student_email: str, token: str):
     return (
         parent_email,
         f"Please review: MSEF account request for {student_email}",
-        ("Hello,\n\n"
-        f"{student_email} was invited by a teacher to join the Massachusetts Science + "
-        "Engineering Fair (MSEF) mentoring platform, and gave this address as their "
-        "parent or guardian's email.\n\n"
-        "MSEF connects high school students with adult volunteer mentors for their "
-        "science fair projects. We need your permission before an account is created.\n\n"
-        "What your student will be able to do:\n"
-        "  - Create a profile with their name, school, grade, and science fair project details.\n"
-        "  - Browse mentor profiles and request 30-minute video meetings.\n"
-        "  - Join meetings by video, using a link the mentor provides.\n"
-        "  - There is no direct messaging between students and mentors on this platform.\n\n"
-        "What mentors can see: the name, school, grade, and project details of students "
-        "who ask to meet them. Mentors do not see student email addresses.\n\n"
-        f"To read the details and approve or decline, open this link (valid for {CONSENT_VALID_DAYS} days):\n"
-        f"{link}\n\n"
-        "If you don't recognize this request, you can ignore this email. No account "
-        "will be created unless you approve.\n\n"
-        "- MSEF"),
+        (
+            "Hello,\n\n"
+            f"{student_email} was invited by a teacher to join the Massachusetts Science + "
+            "Engineering Fair (MSEF) mentoring platform, and gave this address as their "
+            "parent or guardian's email.\n\n"
+            "MSEF connects high school students with adult volunteer mentors for their "
+            "science fair projects. We need your permission before an account is created.\n\n"
+            "What your student will be able to do:\n"
+            "  - Create a profile with their name, school, grade, and science fair project details.\n"
+            "  - Browse mentor profiles and request 30-minute video meetings.\n"
+            "  - Join meetings by video, using a link the mentor provides.\n"
+            "  - There is no direct messaging between students and mentors on this platform.\n\n"
+            "What mentors can see: the name, school, grade, and project details of students "
+            "who ask to meet them. Mentors do not see student email addresses a match has been approved.\n\n"
+            f"To read the details and approve or decline, open this link (valid for {CONSENT_VALID_DAYS} days):\n"
+            f"{link}\n\n"
+            "If you don't recognize this request, you can ignore this email. No account "
+            "will be created unless you approve.\n\n"
+            "- MSEF"
+        ),
     )
 
 
@@ -66,10 +68,12 @@ def consent_approved_emails(student_email: str, parent_email: str, parent_name: 
     parent = (
         parent_email,
         f"You approved an MSEF account for {student_email}",
-        (f"Thank you, {parent_name}.\n\n"
-        f"You gave permission for {student_email} to use the MSEF mentoring platform. "
-        "If you have questions about your student's account, please contact the MSEF team.\n\n"
-        "- MSEF"),
+        (
+            f"Thank you, {parent_name}.\n\n"
+            f"You gave permission for {student_email} to use the MSEF mentoring platform. "
+            "If you have questions about your student's account, please contact the MSEF team.\n\n"
+            "- MSEF"
+        ),
     )
     return [student, parent]
 
@@ -78,9 +82,11 @@ def consent_declined_email(student_email: str):
     return (
         student_email,
         "About your MSEF account request",
-        ("Hi,\n\n"
-        "We weren't able to set up your MSEF account, because your parent or guardian "
-        "didn't approve the request. If you think this was a mistake, please talk with "
-        "them or with your teacher.\n\n"
-        "- MSEF"),
+        (
+            "Hi,\n\n"
+            "We weren't able to set up your MSEF account, because your parent or guardian "
+            "didn't approve the request. If you think this was a mistake, please talk with "
+            "them or with your teacher.\n\n"
+            "- MSEF"
+        ),
     )
