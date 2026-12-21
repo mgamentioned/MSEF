@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     graph_sender: str = ""  # mailbox UPN, e.g. no-reply@yourdomain.org
 
     # The website's public address, used for links inside emails.
-    app_url: str = "https://scifair.app"
+    app_url: str = "https://www.scifair.app"
     # Day-before reminder emails: how often the app checks for meetings that are due.
     reminders_enabled: bool = True
     reminder_check_seconds: int = 300
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # websites allowed to call the API, separated by commas
     cors_origins: str = (
-        "http://localhost:5173,http://127.0.0.1:5173,https://scifair.app"
+        "http://localhost:5173,http://127.0.0.1:5173,https://www.scifair.app"
     )
 
     @field_validator("database_url")
