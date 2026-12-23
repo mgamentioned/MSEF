@@ -138,7 +138,7 @@ export default function Availability({ token, me }) {
     <div className="page">
       <header className="header">
         <img src={logo} alt="Massachusetts Science + Engineering Fair" />
-        <span className="mono muted">Mentor workspace</span>
+        <span className="mono muted">Coach workspace</span>
       </header>
 
       <main className="main form-page">

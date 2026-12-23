@@ -127,7 +127,7 @@ def open_slots(db: Session, mentor_id: int, now: datetime):
 
 def require_mentor(user: User) -> None:
     if user.role != "mentor":
-        raise HTTPException(status_code=403, detail="Only mentors set availability")
+        raise HTTPException(status_code=403, detail="Only coaches set availability")
 
 
 @router.get("/me", response_model=ScheduleOut)
@@ -165,7 +165,7 @@ def mentor_slots(mentor_id: int, user: CurrentUser, db: DbSession):
     """The times a student can currently request with this mentor."""
     mentor = db.get(User, mentor_id)
     if mentor is None or mentor.role != "mentor":
-        raise HTTPException(status_code=404, detail="Mentor not found")
+        raise HTTPException(status_code=404, detail="Coach not found")
     now = datetime.now(timezone.utc)
     return [
         SlotOut(start=start, end=end) for start, end in open_slots(db, mentor_id, now)

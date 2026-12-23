@@ -13,7 +13,7 @@ export default function StudentShell({ onLogout, children }) {
           <nav className="student-nav-links">
             <NavLink to="/profile" className={linkClass}>Profile</NavLink>
             <NavLink to="/" end className={linkClass}>Meetings</NavLink>
-            <NavLink to="/find-mentors" className={linkClass}>Mentor profiles</NavLink>
+            <NavLink to="/find-mentors" className={linkClass}>Coach profiles</NavLink>
           </nav>
           <button type="button" className="link inline" onClick={onLogout}>Log out</button>
         </div>

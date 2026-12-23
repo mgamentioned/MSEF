@@ -43,7 +43,7 @@ export default function MentorDetail({ token }) {
     getMentor(token, id)
       .then(setMentor)
       .catch((err) =>
-        setError(err.status === 404 ? "We couldn’t find that mentor." : err.message)
+        setError(err.status === 404 ? "We couldn’t find that coach." : err.message)
       );
     loadSlots();
     listMyRequests(token)
@@ -101,7 +101,7 @@ export default function MentorDetail({ token }) {
   const back = (
     <Link to="/find-mentors" className="back-link">
       <ArrowLeft size={18} />
-      Back to mentor profiles
+      Back to coach profiles
     </Link>
   );
 
@@ -252,7 +252,7 @@ export default function MentorDetail({ token }) {
           </button>
           {formError && <p className="error">{formError}</p>}
           <p className="hint">
-            You can have one request waiting with each mentor. Nothing is confirmed
+            You can have one request waiting with each coach. Nothing is confirmed
             until {mentor.first_name} accepts.
           </p>
         </div>
@@ -278,7 +278,7 @@ export default function MentorDetail({ token }) {
           )}
         </div>
         <div className="stack-12">
-          <div className="eyebrow-row mono muted">MENTOR PROFILE</div>
+          <div className="eyebrow-row mono muted">COACH PROFILE</div>
           <h1 className="dir-title">{mentor.first_name} {mentor.last_name}</h1>
           <p className="mentor-job big">
             {mentor.profession}

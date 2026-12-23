@@ -111,7 +111,7 @@ export default function AdminDashboard({ token, onUnauthorized }) {
               icon={Inbox}
               label="Pending requests"
               value={pending.length}
-              detail="Waiting for a mentor reply"
+              detail="Waiting for a coach reply"
               tone="coral"
             />
             <StatCard
@@ -191,7 +191,7 @@ export default function AdminDashboard({ token, onUnauthorized }) {
                       <tr>
                         <th scope="col">Date</th>
                         <th scope="col">Student</th>
-                        <th scope="col">Mentor</th>
+                        <th scope="col">Coach</th>
                         <th scope="col">Status</th>
                       </tr>
                     </thead>
@@ -254,7 +254,7 @@ export default function AdminDashboard({ token, onUnauthorized }) {
             <div className="admin-section-heading">
               <div>
                 <h2>Requests awaiting a reply</h2>
-                <p className="hint">Students have asked these mentors to meet.</p>
+                <p className="hint">Students have asked these coaches to meet.</p>
               </div>
               <span className="admin-count">{pending.length}</span>
             </div>

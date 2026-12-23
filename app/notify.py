@@ -38,11 +38,11 @@ class Parties:
 
     @property
     def mentor_first(self) -> str:
-        return self.mentor.first_name if self.mentor else "your mentor"
+        return self.mentor.first_name if self.mentor else "your coach"
 
     @property
     def mentor_full(self) -> str:
-        return f"{self.mentor.first_name} {self.mentor.last_name}" if self.mentor else "Your mentor"
+        return f"{self.mentor.first_name} {self.mentor.last_name}" if self.mentor else "Your coach"
 
     def email(self, role: str) -> str:
         return (self.student_user if role == "student" else self.mentor_user).email
@@ -86,7 +86,7 @@ def cancelled_email(p: Parties, start: datetime, by_role: str, reason: str | Non
         f"{p.mentor_full} had to cancel your meeting scheduled for {p.when(to_role, start)}.\n\n"
         + _quoted(f"Message from {p.mentor_first}", reason)
         + "That's no reflection on your project. You can pick another time with "
-        f"{p.mentor_first}, or explore other mentors:\n"
+        f"{p.mentor_first}, or explore other coaches:\n"
         f"{settings.app_url}/find-mentors/{p.mentor_id}\n\n- MSEF",
     )
 

@@ -43,7 +43,7 @@ export default function Meetings({ token }) {
       <div className="stack-8">
         <h1>Meetings</h1>
         <p className="hint">
-          Your science fair mentoring sessions, from the first conversation to
+          Your science fair coaching sessions, from the first conversation to
           judging day.
         </p>
       </div>

@@ -69,7 +69,7 @@ export default function Join() {
             <form className="stack-24" onSubmit={handleSubmit}>
               <div className="stack-12">
                 <span className="mono muted">You’re invited</span>
-                <h1>Join as a {role}</h1>
+                <h1>Join as a {role === "mentor" ? "coach" : role}</h1>
                 <p className="lead">
                   Enter your email to create your MSEF account. You’ll log in
                   with a 6-digit code sent to this email.

@@ -97,7 +97,7 @@ export default function StudentMeetings({ token }) {
         <div className="stack-12">
           <h1 className="dir-title">Meetings</h1>
           <p className="dir-desc">
-            Your conversations with mentors, from your first question to judging day.
+            Your conversations with coaches, from your first question to judging day.
           </p>
         </div>
       </div>
@@ -120,12 +120,12 @@ export default function StudentMeetings({ token }) {
             <div className="stack-8">
               <strong>No meetings yet</strong>
               <p className="hint">
-                Browse mentor profiles to find someone who shares your curiosity, then
+                Browse coach profiles to find someone who shares your curiosity, then
                 request a time.
               </p>
             </div>
             <Link to="/find-mentors" className="button-link inline-button">
-              Explore mentors
+              Explore coaches
             </Link>
           </div>
         )}
@@ -174,7 +174,7 @@ export default function StudentMeetings({ token }) {
             <div className="stack-8">
               <h2 className="mono-h">Pending requests</h2>
               <p className="hint">
-                Mentors reply by email. Nothing is booked until a mentor accepts.
+                Coaches reply by email. Nothing is booked until a coach accepts.
               </p>
             </div>
             {pending.map((r) => (

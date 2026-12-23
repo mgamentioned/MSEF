@@ -89,7 +89,8 @@ def clean_link(raw: str) -> str:
 
 def require_role(user: User, role: str) -> None:
     if user.role != role:
-        raise HTTPException(status_code=403, detail=f"Only {role}s can do this")
+        display_role = "coach" if role == "mentor" else role
+        raise HTTPException(status_code=403, detail=f"Only {display_role}s can do this")
 
 
 def party_role(user: User, request: MeetingRequest) -> str:
@@ -243,7 +244,7 @@ def build_out(
                 mentor=MentorBrief(
                     id=r.mentor_id,
                     first_name=mp.first_name if mp else "Former",
-                    last_name=mp.last_name if mp else "mentor",
+                    last_name=mp.last_name if mp else "coach",
                     profession=mp.profession if mp else "Account removed",
                     photo_url=f"/mentor-profile/photo/{photo_key}"
                     if photo_key
@@ -288,7 +289,7 @@ def create_request(
         .first()
     )
     if mentor is None:
-        raise HTTPException(status_code=404, detail="Mentor not found")
+        raise HTTPException(status_code=404, detail="Coach not found")
 
     pending = (
         db.query(MeetingRequest)
@@ -300,7 +301,7 @@ def create_request(
     if any(r.mentor_id == data.mentor_id for r in pending):
         raise HTTPException(
             status_code=409,
-            detail="You already have a pending request with this mentor. Wait for their reply first.",
+            detail="You already have a pending request with this coach. Wait for their reply first.",
         )
     if len(pending) >= MAX_PENDING_PER_STUDENT:
         raise HTTPException(
@@ -371,7 +372,7 @@ def my_requests(user: CurrentUser, db: DbSession):
         column = MeetingRequest.mentor_id
     else:
         raise HTTPException(
-            status_code=403, detail="Only students and mentors have requests"
+            status_code=403, detail="Only students and coaches have requests"
         )
     requests = (
         db.query(MeetingRequest)
@@ -440,11 +441,11 @@ def accept_request(
     )
     mentor = db.query(MentorProfile).filter(MentorProfile.user_id == user.id).first()
     student_user = db.get(User, request.student_id)
-    mentor_name = f"{mentor.first_name} {mentor.last_name}" if mentor else "Your mentor"
+    mentor_name = f"{mentor.first_name} {mentor.last_name}" if mentor else "Your coach"
     background.add_task(
         send_email,
         student_user.email,
-        f"Your meeting with {mentor.first_name if mentor else 'your mentor'} is confirmed",
+        f"Your meeting with {mentor.first_name if mentor else 'your coach'} is confirmed",
         f"Hi {student.first_name if student else 'there'},\n\n"
         f"Good news! {mentor_name} accepted your meeting request.\n\n"
         f"When: {format_when(chosen, request.student_timezone)} ({SESSION_MINUTES} minutes)\n"
@@ -476,7 +477,7 @@ def decline_request(
     )
     mentor = db.query(MentorProfile).filter(MentorProfile.user_id == user.id).first()
     student_user = db.get(User, request.student_id)
-    mentor_first = mentor.first_name if mentor else "Your mentor"
+    mentor_first = mentor.first_name if mentor else "Your coach"
     background.add_task(
         send_email,
         student_user.email,
@@ -484,7 +485,7 @@ def decline_request(
         f"Hi {student.first_name if student else 'there'},\n\n"
         f"{mentor_first} isn't able to meet at any of the times you suggested. "
         "That's no reflection on your project.\n\n"
-        "You can try a different time, or explore other mentors here:\n"
+        "You can try a different time, or explore other coaches here:\n"
         f"{settings.app_url}/find-mentors\n\n"
         "- MSEF",
     )
@@ -578,7 +579,7 @@ def propose_reschedule(
     if link:
         if role != "mentor":
             raise HTTPException(
-                status_code=400, detail="Only the mentor can change the meeting link"
+                status_code=400, detail="Only the coach can change the meeting link"
             )
         link = clean_link(link)
 
@@ -660,7 +661,7 @@ def accept_reschedule(
     if new_link:
         if role != "mentor":
             raise HTTPException(
-                status_code=400, detail="Only the mentor can change the meeting link"
+                status_code=400, detail="Only the coach can change the meeting link"
             )
         new_link = clean_link(new_link)
     elif proposal.new_link:

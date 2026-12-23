@@ -21,12 +21,12 @@ MAX_PHOTO_PIXELS = 25_000_000
 
 def require_mentor(user: User) -> None:
     if user.role != "mentor":
-        raise HTTPException(status_code=403, detail="Only mentors have this profile")
+        raise HTTPException(status_code=403, detail="Only coaches have this profile")
 
 
 def require_student(user: User) -> None:
     if user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can view mentors")
+        raise HTTPException(status_code=403, detail="Only students can view coaches")
 
 
 def directory_profile(profile: MentorProfile, db: Session) -> MentorDirectoryOut:
@@ -60,10 +60,10 @@ def get_mentor(mentor_id: int, user: CurrentUser, db: DbSession):
     require_student(user)
     mentor = db.get(User, mentor_id)
     if mentor is None or mentor.role != "mentor":
-        raise HTTPException(status_code=404, detail="Mentor not found")
+        raise HTTPException(status_code=404, detail="Coach not found")
     profile = db.query(MentorProfile).filter(MentorProfile.user_id == mentor_id).first()
     if profile is None:
-        raise HTTPException(status_code=404, detail="Mentor profile not found")
+        raise HTTPException(status_code=404, detail="Coach profile not found")
     return directory_profile(profile, db)
 
 

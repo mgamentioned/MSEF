@@ -23,7 +23,7 @@ export default function MentorShell({ me, profile, title, onLogout, children }) 
         </div>
 
         <nav>
-          <p className="side-label">MENTOR WORKSPACE</p>
+          <p className="side-label">COACH WORKSPACE</p>
           <div className="nav-list">
             {NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink
@@ -45,7 +45,7 @@ export default function MentorShell({ me, profile, title, onLogout, children }) 
           <div className="avatar-initials">{initials}</div>
           <div className="account-text">
             <div className="account-name">{name}</div>
-            <div className="account-role">Science fair mentor</div>
+            <div className="account-role">Science fair coach</div>
           </div>
           <button className="icon-btn" onClick={onLogout} aria-label="Log out" title="Log out">
             <LogOut size={16} />
@@ -55,7 +55,7 @@ export default function MentorShell({ me, profile, title, onLogout, children }) 
 
       <div className="workspace">
         <div className="workspace-bar">
-          <span className="muted">MSEF mentor workspace</span>
+          <span className="muted">MSEF coach workspace</span>
           <ChevronRight size={12} />
           <strong>{title}</strong>
         </div>

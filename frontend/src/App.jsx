@@ -45,7 +45,7 @@ function Home({ me, profile, onLogout }) {
             {profile ? `Welcome, ${profile.first_name}` : "You’re logged in"}
           </h1>
           <p className="lead">
-            {me.email} · {me.role}
+            {me.email} · {me.role === "mentor" ? "coach" : me.role}
           </p>
           {hasProfile && (
             <Link to="/profile" className="button-link">Edit my profile</Link>

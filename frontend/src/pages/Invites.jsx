@@ -64,7 +64,7 @@ export default function Invites({ token, me }) {
             <h1>Invite links</h1>
             <p className="lead">
               {me.role === "admin"
-                ? "Create a single-use link to invite a teacher or mentor."
+                ? "Create a single-use link to invite a teacher or coach."
                 : "Create a link to invite students. Share it with your class."}
             </p>
           </div>
@@ -83,7 +83,7 @@ export default function Invites({ token, me }) {
                       onChange={(e) => setRole(e.target.value)}
                     >
                       <option value="teacher">Teacher</option>
-                      <option value="mentor">Mentor</option>
+                      <option value="mentor">Coach</option>
                     </select>
                   </div>
                 )}
@@ -110,7 +110,9 @@ export default function Invites({ token, me }) {
                 )}
                 {invites.map((inv) => (
                   <div className="invite-row" key={inv.token}>
-                    <span className="mono">{inv.role}</span>
+                    <span className="mono">
+                      {inv.role === "mentor" ? "coach" : inv.role}
+                    </span>
                     <span className="hint">
                       {inv.use_count}
                       {inv.max_uses ? ` / ${inv.max_uses}` : ""} used · expires{" "}

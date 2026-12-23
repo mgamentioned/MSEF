@@ -62,6 +62,6 @@ def list_mentors(user: CurrentUser, db: DbSession):
 def get_mentor(mentor_id: int, user: CurrentUser, db: DbSession):
     profile = mentor_profiles(db).filter(MentorProfile.user_id == mentor_id).first()
     if profile is None:
-        raise HTTPException(status_code=404, detail="Mentor not found")
+        raise HTTPException(status_code=404, detail="Coach not found")
     photo = db.query(MentorPhoto.key).filter(MentorPhoto.user_id == mentor_id).first()
     return to_public(profile, photo[0] if photo else None)

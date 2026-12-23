@@ -42,7 +42,7 @@ export default function Login({ onLoggedIn }) {
     <div className="page">
       <header className="header">
         <img src={logo} alt="Massachusetts Science + Engineering Fair" />
-        <span className="mono muted">MSEF Mentorship</span>
+        <span className="mono muted">MSEF Coaching</span>
       </header>
 
       <main className="main">
@@ -51,7 +51,7 @@ export default function Login({ onLoggedIn }) {
             <span className="mono muted">Welcome back</span>
             <h1>Sign in</h1>
             <p className="lead">
-              Connect with MSEF mentors and take your science fair project further.
+              Connect with MSEF coaches and take your science fair project further.
             </p>
           </div>
 
@@ -134,11 +134,11 @@ export default function Login({ onLoggedIn }) {
               A world of possibility.
             </h2>
             <p className="welcome-text">
-              Bring your questions, explore your ideas, and work with a mentor
+              Bring your questions, explore your ideas, and work with a coach
               to share what you discover.
             </p>
           </div>
-          <img src={photo} alt="Students and a mentor at a science fair" />
+          <img src={photo} alt="Students and a coach at a science fair" />
           <div className="stack-8">
             <span className="mono">Curiosity grows with connection.</span>
             <p className="hint">

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Search, Trash2, UsersRound } from "lucide-react";
 import { deleteAdminUser, listAdminUsers } from "../api";
 
+const displayRole = (role) => (role === "mentor" ? "coach" : role);
+
 export default function AdminUsers({ token, onUnauthorized }) {
   const [members, setMembers] = useState(null);
   const [memberToDelete, setMemberToDelete] = useState(null);
@@ -29,7 +31,13 @@ export default function AdminUsers({ token, onUnauthorized }) {
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredMembers = (members ?? []).filter((member) =>
-    [member.name, member.email, member.role, member.school, member.project_title]
+    [
+      member.name,
+      member.email,
+      displayRole(member.role),
+      member.school,
+      member.project_title,
+    ]
       .filter(Boolean)
       .some((value) => value.toLowerCase().includes(normalizedSearch))
   );
@@ -104,11 +112,12 @@ export default function AdminUsers({ token, onUnauthorized }) {
           ) : (
             <>
               <p className="lead">
-                This deactivates their {memberToDelete.role} account, removes their profile
-                details, and prevents further logins. Pending requests and future meetings
-                are canceled. All meeting and reschedule records stay in the system for
-                administrators; other participants will see them as a former{" "}
-                {memberToDelete.role}.
+                This deactivates their {displayRole(memberToDelete.role)} account,
+                removes their profile details, and prevents further logins. Pending
+                requests and future meetings are canceled. All meeting and reschedule
+                records stay in the system for administrators; other participants will
+                see them as a former{" "}
+                {displayRole(memberToDelete.role)}.
               </p>
               <p className="admin-confirm-warning">
                 The account will no longer be accessible. Meeting history will be retained.
@@ -153,7 +162,7 @@ export default function AdminUsers({ token, onUnauthorized }) {
         <div>
           <p className="mono admin-eyebrow">ACCOUNT MANAGEMENT</p>
           <h1>Members</h1>
-          <p className="hint">Manage student, mentor, and admin accounts.</p>
+          <p className="hint">Manage student, coach, and admin accounts.</p>
         </div>
       </header>
 
@@ -163,7 +172,7 @@ export default function AdminUsers({ token, onUnauthorized }) {
       <section className="admin-section">
         <div className="admin-section-heading">
           <div>
-            <h2>Students, mentors, and admins</h2>
+            <h2>Students, coaches, and admins</h2>
             <p className="hint">
               Admins who lose access remain listed for accountability.
             </p>
@@ -208,7 +217,9 @@ export default function AdminUsers({ token, onUnauthorized }) {
                       {member.role !== "admin" && <span>{member.email}</span>}
                     </td>
                     <td>
-                      <span className="status-pill ok">{member.role}</span>
+                      <span className="status-pill ok">
+                        {displayRole(member.role)}
+                      </span>
                       {member.role === "admin" && !member.is_active && (
                         <span className="status-pill no">Deactivated</span>
                       )}

@@ -121,7 +121,7 @@ def dashboard(user: CurrentUser, db: DbSession):
             "name": (
                 full_name(profile, mentor.email)
                 if mentor.is_active
-                else "Former mentor"
+                else "Former coach"
             ),
             "email": mentor.email if mentor.is_active else None,
             "profession": (
@@ -343,7 +343,7 @@ def delete_user(user_id: int, user: CurrentUser, db: DbSession):
             )
     elif member.role not in {"student", "mentor"}:
         raise HTTPException(
-            status_code=400, detail="Only student and mentor accounts can be deleted"
+            status_code=400, detail="Only student and coach accounts can be deleted"
         )
 
     original_email = member.email

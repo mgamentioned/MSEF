@@ -6,17 +6,17 @@ import logo from "../assets/logo.png";
 // This wording is a starting point. MSEF should review it and change anything that
 // doesn't match its own policies. If it changes, change CONSENT_VERSION in app/consent.py too.
 const ABOUT =
-  "The Massachusetts Science + Engineering Fair (MSEF) connects high school students with adult volunteer mentors who help with their science fair projects.";
+  "The Massachusetts Science + Engineering Fair (MSEF) connects high school students with adult volunteer coaches who help with their science fair projects.";
 const STUDENT_CAN = [
   "Create a profile with their name, school, grade, and science fair project details.",
-  "Browse mentor profiles and request 30-minute video meetings.",
-  "Join those meetings by video, using a link the mentor provides.",
-  "There is no direct messaging between students and mentors on this platform.",
+  "Browse coach profiles and request 30-minute video meetings.",
+  "Join those meetings by video, using a link the coach provides.",
+  "There is no direct messaging between students and coaches on this platform.",
 ];
 const DATA_KEPT =
   "Your student’s name, school, grade, email address, and science fair project details, plus a record of their meeting requests and meetings.";
 const WHO_SEES =
-  "Mentors can see the name, school, grade, and project details of students who ask to meet them. Mentors do not see student email addresses until a match has been approved. MSEF staff who run the program can also see this information.";
+  "Coaches can see the name, school, grade, and project details of students who ask to meet them. Coaches do not see student email addresses until a match has been approved. MSEF staff who run the program can also see this information.";
 
 const CLOSED = {
   approved: "This request has already been approved. Thank you!",

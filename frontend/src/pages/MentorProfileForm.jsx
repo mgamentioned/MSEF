@@ -172,13 +172,13 @@ export default function MentorProfileForm({ token, me, profile, onSaved }) {
     <div className="page">
       <header className="header">
         <img src={logo} alt="Massachusetts Science + Engineering Fair" />
-        <span className="mono muted">Mentor workspace</span>
+        <span className="mono muted">Coach workspace</span>
       </header>
 
       <main className="main form-page">
         <div className="intro stack-12">
           <span className="mono muted">Share your experience</span>
-          <h1>{profile ? "Your mentor profile" : "Create your mentor profile"}</h1>
+          <h1>{profile ? "Your coach profile" : "Create your coach profile"}</h1>
           <p className="lead">
             Help young scientists see what’s possible. Share your background and
             interests so we can connect you with high school science fair students.
@@ -254,7 +254,7 @@ export default function MentorProfileForm({ token, me, profile, onSaved }) {
               <label htmlFor="email">Email address</label>
               <input id="email" value={me.email} readOnly />
               <p className="hint">
-                For mentorship updates. Your email won’t appear on your public profile.
+                For coaching updates. Your email won’t appear on your public profile.
               </p>
             </div>
           </section>

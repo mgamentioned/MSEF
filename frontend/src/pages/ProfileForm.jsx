@@ -15,7 +15,7 @@ const SUPPORT = [
   { value: "experimental_design", label: "Experimental design", hint: "Plan methods, variables, and fair tests." },
   { value: "data_analysis", label: "Data analysis", hint: "Make sense of results and graphs." },
   { value: "presentation", label: "Presentation & poster", hint: "Tell your story and prepare for judging." },
-  { value: "general", label: "General guidance", hint: "Talk through next steps with a mentor." },
+  { value: "general", label: "General guidance", hint: "Talk through next steps with a coach." },
   { value: "other", label: "Other support", hint: "Tell us what else would help below." },
 ];
 
@@ -99,7 +99,7 @@ export default function ProfileForm({ token, me, profile, onSaved }) {
           <span className="mono muted">Student profile</span>
           <h1>{profile ? "Your profile" : "Create your profile"}</h1>
           <p className="lead">
-            Tell us about you and your project so we can match you with a mentor.
+            Tell us about you and your project so we can match you with a coach.
           </p>
         </div>
 
@@ -186,7 +186,7 @@ export default function ProfileForm({ token, me, profile, onSaved }) {
               <span className="mono accent-text">03</span>
               <h2>Support you’re looking for</h2>
             </div>
-            <p className="hint">Where could a mentor help? Select all that apply. *</p>
+            <p className="hint">Where could a coach help? Select all that apply. *</p>
             <div className="choices">
               {SUPPORT.map((s) => (
                 <label key={s.value} className={`choice${form.support_needs.includes(s.value) ? " on" : ""}`}>

@@ -10,7 +10,7 @@ function MentorCard({ mentor }) {
     <article className="mentor-card">
       <div className="mentor-photo">
         {mentor.photo_url ? (
-          <img src={photoSrc(mentor.photo_url)} alt={`${mentor.first_name}, mentor`} />
+          <img src={photoSrc(mentor.photo_url)} alt={`${mentor.first_name}, coach`} />
         ) : (
           <>
             <div className="placeholder-circle">
@@ -88,17 +88,17 @@ export default function Mentors({ token }) {
       <div className="dir-intro">
         <div className="stack-12">
           <div className="eyebrow-row mono muted">CURIOSITY GROWS WITH CONNECTION</div>
-          <h1 className="dir-title">Mentor profiles</h1>
+          <h1 className="dir-title">Coach profiles</h1>
           <p className="dir-desc">
             Meet scientists, engineers, and educators who can help your science
             fair ideas take shape. Explore their interests and stories to find a
-            mentor who shares your curiosity.
+            coach who shares your curiosity.
           </p>
         </div>
 
         <div className="filters">
           <div className="stack-8 grow">
-            <label htmlFor="search">Search mentors</label>
+            <label htmlFor="search">Search coaches</label>
             <div className="search-input">
               <Search size={20} />
               <input
@@ -128,13 +128,13 @@ export default function Mentors({ token }) {
 
       <div className="dir">
         {error && <p className="error">{error}</p>}
-        {mentors === null && !error && <p className="hint">Loading mentors…</p>}
+        {mentors === null && !error && <p className="hint">Loading coaches…</p>}
 
         {mentors !== null && (
           <>
             <div className="dir-summary">
               <span className="mono">
-                {visible.length} {visible.length === 1 ? "MENTOR" : "MENTORS"} TO EXPLORE
+                {visible.length} {visible.length === 1 ? "COACH" : "COACHES"} TO EXPLORE
               </span>
               <span className="muted">Every project stage is welcome.</span>
             </div>
@@ -142,8 +142,8 @@ export default function Mentors({ token }) {
             {visible.length === 0 ? (
               <p className="hint">
                 {total === 0
-                  ? "No mentors have joined yet. Check back soon."
-                  : "No mentors match your search. Try a different keyword or interest."}
+                  ? "No coaches have joined yet. Check back soon."
+                  : "No coaches match your search. Try a different keyword or interest."}
               </p>
             ) : (
               <div className="mentor-grid">
@@ -156,8 +156,8 @@ export default function Mentors({ token }) {
             {visible.length > 0 && (
               <p className="dir-end">
                 {filtering
-                  ? `Showing ${visible.length} of ${total} mentors.`
-                  : `You’re viewing all ${total} ${total === 1 ? "mentor" : "mentors"}. Your next discovery could start with a conversation.`}
+                  ? `Showing ${visible.length} of ${total} coaches.`
+                  : `You’re viewing all ${total} ${total === 1 ? "coach" : "coaches"}. Your next discovery could start with a conversation.`}
               </p>
             )}
           </>

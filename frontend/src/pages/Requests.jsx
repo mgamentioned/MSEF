@@ -190,7 +190,7 @@ export default function Requests({ token }) {
     <div className="requests-page">
       <div className="stack-8">
         <h1>Student Requests</h1>
-        <p className="hint">Review mentoring questions and help students find the right next step.</p>
+        <p className="hint">Review student questions and help them find the right next step.</p>
       </div>
 
       {notice && (
