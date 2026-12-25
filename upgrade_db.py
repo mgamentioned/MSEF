@@ -17,6 +17,7 @@ STATEMENTS = [
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(300)",
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP WITH TIME ZONE",
     "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS reminder_sent_for TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE meeting_requests ADD COLUMN IF NOT EXISTS hour_reminder_sent_for TIMESTAMP WITH TIME ZONE",
 ]
 
 with engine.begin() as connection:

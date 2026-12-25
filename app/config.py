@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # The website's public address, used for links inside emails.
     app_url: str = "https://www.scifair.app"
-    # Day-before reminder emails: how often the app checks for meetings that are due.
+    # How often the app checks for day-before and one-hour meeting reminders.
     reminders_enabled: bool = True
     reminder_check_seconds: int = 300
 

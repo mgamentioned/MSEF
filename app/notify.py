@@ -134,13 +134,16 @@ def reschedule_declined_email(p: Parties, proposer: str, current: datetime):
     )
 
 
-def reminder_emails(p: Parties, start: datetime, link: str | None):
+def reminder_emails(
+    p: Parties, start: datetime, link: str | None, *, one_hour_before: bool = False
+):
     join = f"Join here: {link}\n" if link else ""
+    timing = "starts in about an hour" if one_hour_before else "is coming up"
     student = (
         p.email("student"),
-        f"Reminder: your meeting with {p.mentor_first} is coming up",
+        f"Reminder: your meeting with {p.mentor_first} {timing}",
         (f"Hi {p.student_first},\n\n"
-        f"A reminder about your meeting with {p.mentor_full}.\n\n"
+        f"A reminder: your meeting with {p.mentor_full} {timing}.\n\n"
         f"When: {p.when('student', start)} ({SESSION_MINUTES} minutes)\n{join}\n"
         "Can't make it? You can reschedule or cancel from your Meetings page:\n"
         f"{settings.app_url}\n\n- MSEF"),
@@ -148,9 +151,9 @@ def reminder_emails(p: Parties, start: datetime, link: str | None):
     school = f" ({p.student.school}, grade {p.student.grade})" if p.student else ""
     mentor = (
         p.email("mentor"),
-        f"Reminder: your meeting with {p.student_first} is coming up",
+        f"Reminder: your meeting with {p.student_first} {timing}",
         (f"Hi {p.mentor_first},\n\n"
-        f"A reminder about your meeting with {p.student_short}{school}.\n\n"
+        f"A reminder: your meeting with {p.student_short}{school} {timing}.\n\n"
         f"When: {p.when('mentor', start)} ({SESSION_MINUTES} minutes)\n{join}\n"
         "Can't make it? You can reschedule or cancel from your Meetings page:\n"
         f"{settings.app_url}\n\n- MSEF"),

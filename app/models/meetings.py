@@ -43,6 +43,9 @@ class MeetingRequest(Base):
     reminder_sent_for: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    hour_reminder_sent_for: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class MeetingReschedule(Base):
